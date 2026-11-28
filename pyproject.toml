@@ -1,0 +1,55 @@
+# Root workspace config. Holds only the shared dev toolchain and lint/type rules.
+# Each service and lib has its own pyproject.toml with its runtime dependencies.
+[project]
+name = "directupi-monorepo"
+version = "0.0.0"
+requires-python = ">=3.12,<3.13"
+description = "DirectUPI monorepo dev toolchain (not a package)"
+
+[dependency-groups]
+dev = [
+  "pre-commit==4.0.1",
+  "ruff==0.8.4",
+  "mypy==1.13.0",
+  "pytest==8.3.4",
+  "pytest-cov==6.0.0",
+  "bandit==1.8.0",
+  "pip-audit==2.7.3",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["research", "docs"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W", "F",   # pycodestyle, pyflakes
+  "I",             # isort
+  "UP",            # pyupgrade
+  "B",             # bugbear
+  "S",             # bandit rules
+  "C4", "SIM", "RET", "PTH",
+  "DTZ",           # naive datetimes are bugs here (UTC everywhere)
+  "T20",           # no print()
+  "ERA",           # no commented-out code
+  "PL",            # pylint subset
+  "RUF",
+  "ANN",           # type hints everywhere
+]
+ignore = ["PLR0913"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "PLR2004", "ANN"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+# Services and libs that depend on Pydantic add `plugins = ["pydantic.mypy"]` in their own pyproject.
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]

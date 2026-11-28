@@ -1,0 +1,28 @@
+# Review routing. Later rules override earlier ones.
+# TODO(founder): replace the placeholder teams below with real GitHub teams or usernames before enabling
+# "Require review from Code Owners" on main.
+
+*                                   @directupi/engineering
+
+# Critical-tier services (docs/02-services/README.md): security review required.
+/services/identity-service/         @directupi/engineering @directupi/security
+/services/order-service/            @directupi/engineering @directupi/security
+/services/verification-service/     @directupi/engineering @directupi/security
+/services/matching-service/         @directupi/engineering @directupi/security
+/services/ledger-service/           @directupi/engineering @directupi/security
+/services/credential-service/       @directupi/engineering @directupi/security
+/services/edge-gateway/             @directupi/engineering @directupi/security
+
+# Shared code and contracts touch every service.
+/libs/                              @directupi/engineering @directupi/security
+/contracts/                         @directupi/engineering @directupi/security
+
+# Infra, CI, supply chain and the rules themselves.
+/deploy/                            @directupi/engineering @directupi/security
+/Makefile                           @directupi/engineering @directupi/security
+/.pre-commit-config.yaml            @directupi/engineering @directupi/security
+/.github/                           @directupi/engineering @directupi/security
+/CLAUDE.md                          @directupi/founders
+/docs/06-security.md                @directupi/security
+/docs/15-compliance.md              @directupi/founders
+/docs/adr/                          @directupi/founders

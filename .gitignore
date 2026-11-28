@@ -1,0 +1,56 @@
+# Secrets: never commit (CLAUDE.md §7)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials*.json
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.egg-info/
+dist/
+build/
+
+# Node / web
+node_modules/
+.vite/
+*.tsbuildinfo
+
+# Android
+mobile/companion-android/.gradle/
+mobile/companion-android/local.properties
+mobile/companion-android/**/build/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
+# Reports and SBOMs produced by make check-all
+reports/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
