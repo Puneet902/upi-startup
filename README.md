@@ -45,8 +45,8 @@ is written, so that Claude Code (or any engineer) can build the system one modul
 
 - Phase: **build started.** Done: M0.1 (monorepo skeleton, Makefile, pre-commit, CODEOWNERS, PR template),
   M0.2 (`libs/py-common`: settings, logging + redaction, errors, clock, IDs, money), M0.3 (`libs/py-common`: DB
-  session + RLS, outbox + relay, inbox, idempotency). M0.4 (`libs/py-common`: internal JWT, route policies, health/metrics, request IDs, OTel). Next: M0.5 (event + API
-  contracts).
+  session + RLS, outbox + relay, inbox, idempotency). M0.4 (`libs/py-common`: internal JWT, route policies, health/metrics, request IDs, OTel). M0.5 (`contracts/`: event envelope schema, OpenAPI skeleton,
+  `make contracts` validation + N−1 compatibility). Next: M0.6 (service template + docker compose).
 
 ## Local setup
 

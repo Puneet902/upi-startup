@@ -81,4 +81,4 @@ count; illegal transition count (alert on any). Trace across order→match→pai
 - Property-based (Hypothesis): random sequences of events never produce an illegal state or double paid.
 - Integration: idempotency under 50 concurrent identical requests → exactly one order; slot allocation under
   concurrency → no duplicates; RLS denies cross-tenant reads.
-- Contract: event schemas and API responses match `libs/event-schemas` and `docs/04`.
+- Contract: event schemas and API responses match `contracts/events` and `contracts/openapi/public-v1.yaml` (`docs/04`).

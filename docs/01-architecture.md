@@ -79,7 +79,7 @@ Specs: `docs/02-services/*.md`.
 - Streams: `ORDERS`, `CREDITS`, `MATCHES`, `MERCHANTS`, `SECURITY`, `BILLING`, `NOTIFY`. Replicas = 3, file
   storage, `max_age` 30 days (ledger keeps the permanent record).
 - Subjects: `<livemode>.<domain>.<event>` e.g. `live.order.paid`, `test.credit.observed`.
-- Every event uses the envelope in `libs/event-schemas/envelope.json`:
+- Every event uses the envelope in `contracts/events/envelope.json`:
   `{event_id, event_type, schema_version, occurred_at, producer, merchant_id, livemode, correlation_id,
   causation_id, payload}`.
 - Producers write events to an `outbox` table in the same DB transaction as the state change; a relay publishes

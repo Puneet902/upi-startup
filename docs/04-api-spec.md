@@ -1,7 +1,7 @@
 # 04. Public API v1
 
 Base URL: `https://api.directupi.in/v1` (domain TBD). JSON over HTTPS only (TLS 1.2+). OpenAPI 3.1 source of truth
-will live at `contracts/openapi/public-v1.yaml`; this document describes intent and must match it.
+lives at `contracts/openapi/public-v1.yaml`; this document describes intent and must match it.
 
 ## 1. Authentication
 `Authorization: Bearer du_test_sk_…` or `du_live_sk_…`. The key decides the mode. Publishable keys (`du_*_pk_*`)

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/envelope.json",
+  "title": "DirectUPI event envelope",
+  "description": "Wraps every event on NATS (docs/01 §4). Payload schemas live in <event_type>/v<schema_version>.json. Mirrors directupi_common.events.EventEnvelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "producer",
+    "merchant_id",
+    "livemode",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {"type": "string", "pattern": "^evt_[0-7][0-9A-HJKMNP-TV-Z]{25}$"},
+    "event_type": {"type": "string", "pattern": "^[a-z][a-z_]*(\\.[a-z][a-z_]*)+$"},
+    "schema_version": {"type": "integer", "minimum": 1},
+    "occurred_at": {"type": "string", "format": "date-time"},
+    "producer": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,62}$"},
+    "merchant_id": {
+      "oneOf": [
+        {"type": "string", "pattern": "^mer_[0-7][0-9A-HJKMNP-TV-Z]{25}$"},
+        {"type": "null"}
+      ]
+    },
+    "livemode": {"type": "boolean"},
+    "correlation_id": {"type": ["string", "null"]},
+    "causation_id": {"type": ["string", "null"]},
+    "payload": {"type": "object"}
+  }
+}

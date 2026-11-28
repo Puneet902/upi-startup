@@ -1,0 +1,53 @@
+[project]
+name = "contracts-check"
+version = "0.1.0"
+description = "Validates contracts/ (event JSON Schemas, OpenAPI) and blocks N-1 breaking changes (docs/09 §5)"
+requires-python = ">=3.12,<3.13"
+# jsonschema = draft 2020-12 meta-schema checks; openapi-spec-validator = OpenAPI 3.1 validation;
+# pyyaml = reading the OpenAPI source.
+dependencies = [
+    "jsonschema==4.26.0",
+    "openapi-spec-validator==0.9.0",
+    "pyyaml==6.0.4",
+]
+
+[dependency-groups]
+dev = [
+  "pytest==9.0.3",
+  "pytest-cov==6.0.0",
+  "mypy==1.13.0",
+  "ruff==0.8.4",
+  "bandit==1.8.0",
+  "pip-audit==2.7.3",
+  "types-pyyaml==6.0.12.20261122",
+  "types-jsonschema==4.26.0.20261006",
+]
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/contracts_check"]
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+mypy_path = "src"
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["openapi_spec_validator.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.coverage.run]
+branch = true
+source = ["contracts_check"]

@@ -1,0 +1,485 @@
+# Public REST API v1: source of truth (docs/04). Skeleton from task M0.5; operations marked
+# `x-directupi-status: draft` get full request/response bodies when their service is built (M2+).
+# Breaking changes are rejected by `make contracts` (N-1 compatibility against the git base).
+openapi: 3.1.0
+info:
+  title: DirectUPI API
+  version: "1.0.0-draft"
+  description: >
+    UPI payments straight into the merchant's own bank account, confirmed by a trusted source.
+    DirectUPI never receives, holds or moves money.
+servers:
+  - url: https://api.directupi.in/v1
+    description: Production (domain TBD)
+security:
+  - secretKey: []
+tags:
+  - name: orders
+  - name: attention
+  - name: events
+  - name: testing
+  - name: webhooks
+
+paths:
+  /orders:
+    post:
+      tags: [orders]
+      operationId: createOrder
+      summary: Create an order; returns checkout URL, UPI intent URL and QR
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CreateOrderRequest"}
+      responses:
+        "201":
+          description: Order created
+          headers: {X-Request-Id: {$ref: "#/components/headers/XRequestId"}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Order"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "422": {$ref: "#/components/responses/IdempotencyError"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        default: {$ref: "#/components/responses/ApiError"}
+    get:
+      tags: [orders]
+      operationId: listOrders
+      summary: List orders
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/StartingAfter"
+        - name: status
+          in: query
+          schema: {$ref: "#/components/schemas/OrderStatus"}
+        - name: reference
+          in: query
+          schema: {$ref: "#/components/schemas/Reference"}
+        - name: "created[gte]"
+          in: query
+          schema: {type: string, format: date-time}
+        - name: "created[lte]"
+          in: query
+          schema: {type: string, format: date-time}
+      responses:
+        "200":
+          description: A page of orders
+          headers: {X-Request-Id: {$ref: "#/components/headers/XRequestId"}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/OrderList"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        default: {$ref: "#/components/responses/ApiError"}
+
+  /orders/{id}:
+    get:
+      tags: [orders]
+      operationId: getOrder
+      summary: Retrieve an order
+      parameters: [{$ref: "#/components/parameters/OrderId"}]
+      responses:
+        "200":
+          description: The order
+          headers: {X-Request-Id: {$ref: "#/components/headers/XRequestId"}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Order"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/ApiError"}
+
+  /orders/{id}/cancel:
+    post:
+      tags: [orders]
+      operationId: cancelOrder
+      summary: Cancel an unpaid order
+      parameters:
+        - {$ref: "#/components/parameters/OrderId"}
+        - {$ref: "#/components/parameters/IdempotencyKey"}
+      responses:
+        "200":
+          description: The cancelled order
+          headers: {X-Request-Id: {$ref: "#/components/headers/XRequestId"}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Order"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "422": {$ref: "#/components/responses/IdempotencyError"}
+        default: {$ref: "#/components/responses/ApiError"}
+
+  /orders/{id}/status:
+    get:
+      tags: [orders]
+      operationId: getOrderStatus
+      summary: Minimal status (publishable key allowed)
+      security: [{secretKey: []}, {publishableKey: []}]
+      x-directupi-status: draft
+      parameters: [{$ref: "#/components/parameters/OrderId"}]
+      responses:
+        "200":
+          description: Minimal order status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: {$ref: "#/components/schemas/OrderIdValue"}
+                  status: {$ref: "#/components/schemas/OrderStatus"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/ApiError"}
+
+  /attention-cases:
+    get:
+      tags: [attention]
+      operationId: listAttentionCases
+      summary: List open Needs Attention cases
+      x-directupi-status: draft
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/StartingAfter"
+      responses:
+        "200": {$ref: "#/components/responses/DraftList"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        default: {$ref: "#/components/responses/ApiError"}
+
+  /events:
+    get:
+      tags: [events]
+      operationId: listEvents
+      summary: List events from the last 30 days, for reconciliation
+      x-directupi-status: draft
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/StartingAfter"
+      responses:
+        "200": {$ref: "#/components/responses/DraftList"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        default: {$ref: "#/components/responses/ApiError"}
+
+  /events/{id}:
+    get:
+      tags: [events]
+      operationId: getEvent
+      summary: Retrieve an event
+      x-directupi-status: draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: "^evt_[0-7][0-9A-HJKMNP-TV-Z]{25}$"}
+      responses:
+        "200": {$ref: "#/components/responses/DraftObject"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/ApiError"}
+
+  /test/simulations:
+    post:
+      tags: [testing]
+      operationId: createSimulation
+      summary: "Test mode only: simulate paid, wrong amount, late, duplicate, callback lost, adapter down"
+      description: Rejected with a live-mode key. Scenarios are defined in docs/09 §1.
+      x-directupi-status: draft
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {$ref: "#/components/responses/DraftObject"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        default: {$ref: "#/components/responses/ApiError"}
+
+  /webhook-endpoints:
+    get:
+      tags: [webhooks]
+      operationId: listWebhookEndpoints
+      summary: List webhook endpoints
+      x-directupi-status: draft
+      responses:
+        "200": {$ref: "#/components/responses/DraftList"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        default: {$ref: "#/components/responses/ApiError"}
+    post:
+      tags: [webhooks]
+      operationId: createWebhookEndpoint
+      summary: Add a webhook endpoint
+      x-directupi-status: draft
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "201": {$ref: "#/components/responses/DraftObject"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        default: {$ref: "#/components/responses/ApiError"}
+
+  /webhook-endpoints/{id}:
+    patch:
+      tags: [webhooks]
+      operationId: updateWebhookEndpoint
+      summary: Update a webhook endpoint
+      x-directupi-status: draft
+      parameters:
+        - {$ref: "#/components/parameters/WebhookEndpointId"}
+        - {$ref: "#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {$ref: "#/components/responses/DraftObject"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/ApiError"}
+    delete:
+      tags: [webhooks]
+      operationId: deleteWebhookEndpoint
+      summary: Delete a webhook endpoint
+      x-directupi-status: draft
+      parameters: [{$ref: "#/components/parameters/WebhookEndpointId"}]
+      responses:
+        "200": {$ref: "#/components/responses/DraftObject"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/ApiError"}
+
+components:
+  securitySchemes:
+    secretKey:
+      type: http
+      scheme: bearer
+      description: "Secret key: du_test_sk_… or du_live_sk_…. The key decides test or live mode."
+    publishableKey:
+      type: http
+      scheme: bearer
+      description: "Publishable key: du_test_pk_… or du_live_pk_…. Only for order status and checkout."
+
+  headers:
+    XRequestId:
+      description: Request identifier; include it in support tickets.
+      schema: {type: string, pattern: "^req_[0-7][0-9A-HJKMNP-TV-Z]{25}$"}
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Same key + same body returns the same response for 24 h; a different body returns 422.
+      schema: {type: string, minLength: 1, maxLength: 255, pattern: "^[\\x21-\\x7e]+$"}
+    Limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 10}
+    StartingAfter:
+      name: starting_after
+      in: query
+      description: Cursor (an object id) from the previous page.
+      schema: {type: string}
+    OrderId:
+      name: id
+      in: path
+      required: true
+      schema: {$ref: "#/components/schemas/OrderIdValue"}
+    WebhookEndpointId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, pattern: "^whk_[0-7][0-9A-HJKMNP-TV-Z]{25}$"}
+
+  schemas:
+    OrderIdValue:
+      type: string
+      pattern: "^ord_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    Reference:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: "^[A-Za-z0-9_-]+$"
+    AmountPaise:
+      type: integer
+      description: >
+        Integer paise; never a float. Default per-merchant range is 100..10,000,000 (₹1 to ₹1 lakh), configurable
+        per merchant within NPCI caps up to the 50,000,000 hard ceiling in docs/03.
+      minimum: 100
+      maximum: 50000000
+    OrderStatus:
+      type: string
+      enum: [created, awaiting_payment, confirming, paid, expired, cancelled, needs_attention]
+    TrustTier:
+      type: string
+      enum: [bank_verified, provider_verified, device_observed]
+
+    CreateOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [amount_paise, reference]
+      properties:
+        amount_paise: {$ref: "#/components/schemas/AmountPaise"}
+        currency: {type: string, enum: [INR], default: INR}
+        reference: {$ref: "#/components/schemas/Reference"}
+        description: {type: string, maxLength: 255}
+        customer:
+          type: object
+          additionalProperties: false
+          properties:
+            name: {type: string, maxLength: 100}
+            phone_last4: {type: string, pattern: "^[0-9]{4}$"}
+        expires_in_seconds: {type: integer, minimum: 120, maximum: 86400, default: 900}
+        metadata: {$ref: "#/components/schemas/Metadata"}
+        return_url:
+          type: string
+          format: uri
+          pattern: "^https://"
+          description: Must be on the merchant's allowlisted domains.
+
+    Metadata:
+      type: object
+      maxProperties: 20
+      additionalProperties: {type: string, maxLength: 500}
+
+    Payment:
+      type: object
+      required: [utr, amount_paise, paid_at, trust_tier, match_method]
+      properties:
+        utr: {type: string}
+        amount_paise: {type: integer}
+        paid_at: {type: string, format: date-time}
+        trust_tier: {$ref: "#/components/schemas/TrustTier"}
+        payer_vpa_masked: {type: string}
+        match_method: {type: string}
+
+    Order:
+      type: object
+      required:
+        - id
+        - object
+        - livemode
+        - status
+        - reference
+        - amount_paise
+        - payable_amount_paise
+        - currency
+        - checkout_url
+        - upi_intent_url
+        - expires_at
+        - payment
+        - created_at
+      properties:
+        id: {$ref: "#/components/schemas/OrderIdValue"}
+        object: {type: string, const: order}
+        livemode: {type: boolean}
+        status: {$ref: "#/components/schemas/OrderStatus"}
+        reference: {$ref: "#/components/schemas/Reference"}
+        description: {type: string}
+        amount_paise: {type: integer}
+        payable_amount_paise:
+          type: integer
+          description: May exceed amount_paise by a few paise when unique-amount matching is used.
+        currency: {type: string, const: INR}
+        payee:
+          type: object
+          properties:
+            vpa_masked: {type: string}
+            name: {type: string}
+        checkout_url: {type: string, format: uri}
+        upi_intent_url: {type: string}
+        qr_svg: {type: string}
+        expires_at: {type: string, format: date-time}
+        payment:
+          oneOf:
+            - {$ref: "#/components/schemas/Payment"}
+            - {type: "null"}
+        metadata: {$ref: "#/components/schemas/Metadata"}
+        created_at: {type: string, format: date-time}
+
+    OrderList:
+      type: object
+      required: [data, has_more, next_cursor]
+      properties:
+        data:
+          type: array
+          items: {$ref: "#/components/schemas/Order"}
+        has_more: {type: boolean}
+        next_cursor: {type: [string, "null"]}
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [type, code, message, request_id, doc_url]
+          properties:
+            type:
+              type: string
+              enum:
+                - invalid_request_error
+                - authentication_error
+                - permission_error
+                - not_found
+                - conflict_error
+                - idempotency_error
+                - rate_limit_error
+                - api_error
+            code: {type: string}
+            message: {type: string}
+            param: {type: string}
+            request_id: {type: string}
+            doc_url: {type: string, format: uri}
+
+  responses:
+    InvalidRequest:
+      description: Invalid request (unknown_field, invalid_parameter, amount_out_of_range, …)
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Unauthenticated:
+      description: Missing, invalid or revoked API key
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden:
+      description: Key not allowed for this action or merchant not permitted
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    NotFound:
+      description: No such resource in this mode (wrong-mode keys also get 404)
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Conflict:
+      description: Conflicting state (reference_in_use, amount_slots_exhausted, order_not_cancellable)
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    IdempotencyError:
+      description: Idempotency key reused with a different body, or missing
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After: {schema: {type: integer}}
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    ApiError:
+      description: Server-side error (internal_error, service_unavailable, upstream_timeout)
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    DraftObject:
+      description: Draft; the body is specified when the owning service is built
+      content: {application/json: {schema: {type: object}}}
+    DraftList:
+      description: Draft; a page of objects
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, has_more, next_cursor]
+            properties:
+              data: {type: array, items: {type: object}}
+              has_more: {type: boolean}
+              next_cursor: {type: [string, "null"]}

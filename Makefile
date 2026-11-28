@@ -13,6 +13,8 @@ SERVICES  := $(notdir $(wildcard services/*))
 # Services count as scaffolded once they have a pyproject.toml (generated from templates/py-service in M0.6).
 SCAFFOLDED := $(notdir $(patsubst %/pyproject.toml,%,$(wildcard services/*/pyproject.toml)))
 PY_LIBS    := $(notdir $(patsubst %/pyproject.toml,%,$(wildcard libs/*/pyproject.toml)))
+PY_TOOLS   := $(notdir $(patsubst %/pyproject.toml,%,$(wildcard tools/*/pyproject.toml)))
+CONTRACTS_BASE ?= origin/main
 
 # `SERVICE=order` and `SERVICE=order-service` both work; `edge-gateway` has no -service suffix.
 SERVICE_DIR = $(firstword $(wildcard services/$(SERVICE)-service services/$(SERVICE)))
@@ -64,9 +66,27 @@ check-lib: ## Format, lint, types, tests (>= 90% coverage), security scans for o
 	cd libs/$(LIB) && $(UV) run pip-audit --skip-editable
 	@echo "check-lib $(LIB): OK"
 
+.PHONY: check-tool
+check-tool: ## Format, lint, types, tests, scans for one Python TOOL under tools/
+	@[ -f "tools/$(TOOL)/pyproject.toml" ] || { echo "Usage: make check-tool TOOL=<name>  (one of: $(PY_TOOLS))"; exit 2; }
+	cd tools/$(TOOL) && $(UV) sync --frozen
+	cd tools/$(TOOL) && $(UV) run ruff format --check .
+	cd tools/$(TOOL) && $(UV) run ruff check .
+	cd tools/$(TOOL) && $(UV) run mypy
+	cd tools/$(TOOL) && $(UV) run pytest --cov --cov-fail-under=80
+	cd tools/$(TOOL) && $(UV) run bandit -q -r src
+	cd tools/$(TOOL) && $(UV) run pip-audit --skip-editable
+	@echo "check-tool $(TOOL): OK"
+
+.PHONY: contracts
+contracts: ## Validate contracts/ and reject N-1 breaking changes vs CONTRACTS_BASE (default origin/main)
+	cd tools/contracts-check && $(UV) run --frozen python -m contracts_check --root ../.. --base $(CONTRACTS_BASE)
+
 .PHONY: check-all
 check-all: lint ## Everything, as CI runs it
 	@for l in $(PY_LIBS); do $(MAKE) check-lib LIB=$$l; done
+	@for t in $(PY_TOOLS); do $(MAKE) check-tool TOOL=$$t; done
+	$(MAKE) contracts
 	@for s in $(SCAFFOLDED); do $(MAKE) check SERVICE=$$s; done
 	@[ -n "$(SCAFFOLDED)" ] || echo "No services scaffolded yet; only repo-wide hooks ran."
 	@echo "NOTE: Semgrep, Trivy and SBOM stages are added to check-all in task M0.7."

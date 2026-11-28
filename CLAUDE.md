@@ -84,8 +84,8 @@ disagree, the spec wins until the spec is changed in the same PR.
   from adapters.
 - Config: environment variables parsed by a Pydantic `Settings` class; the service refuses to start if a
   required secret is missing or weak.
-- Events: publish only through the outbox. Event payloads follow `libs/event-schemas`; add fields, never
-  rename or remove (breaking changes need a new version).
+- Events: publish only through the outbox. Event payloads follow `contracts/events` (`make contracts` enforces it); add
+  optional fields, never rename or remove (breaking changes need a new version).
 - Dependencies: pin exact versions with hashes; no new dependency without noting why in the PR.
 - Frontend: TypeScript strict, React + Vite, no `dangerouslySetInnerHTML`, strict CSP, no third-party scripts on
   `checkout-web`.
