@@ -48,9 +48,13 @@ CATALOGUE: dict[str, CatalogueEntry] = {
     "invalid_idempotency_key": _e(
         _IR, 400, "Idempotency-Key must be 1-255 printable ASCII characters without spaces."
     ),
+    "invalid_parameter": _e(_IR, 400, "A request parameter is missing or has the wrong type."),
     "missing_api_key": _e(_AU, 401, "No API key was provided."),
     "invalid_api_key": _e(_AU, 401, "The API key is not valid."),
     "api_key_revoked": _e(_AU, 401, "The API key has been revoked."),
+    # Internal-only (service-to-service); edge-gateway never forwards these to merchants.
+    "invalid_internal_token": _e(_AU, 401, "The internal token is missing or invalid."),
+    "insufficient_scope": _e(_PE, 403, "The caller is not allowed to perform this action."),
     "publishable_key_not_allowed": _e(_PE, 403, "A publishable key cannot call this endpoint."),
     "merchant_not_live": _e(_PE, 403, "The merchant is not enabled for live mode."),
     "merchant_suspended": _e(_PE, 403, "The merchant account is suspended."),

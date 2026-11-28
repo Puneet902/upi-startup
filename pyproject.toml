@@ -42,6 +42,18 @@ select = [
 ]
 ignore = ["PLR0913"]
 
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies as argument defaults; these calls are evaluated once on purpose.
+extend-immutable-calls = [
+  "fastapi.Depends",
+  "fastapi.Query",
+  "fastapi.Header",
+  "fastapi.Path",
+  "directupi_common.web.require_scopes",
+  "directupi_common.web.public",
+  "directupi_common.web.cluster_internal",
+]
+
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "PLR2004", "ANN"]
 

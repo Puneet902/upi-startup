@@ -7,7 +7,7 @@ semantics for the transaction, so Postgres RLS enforces tenant + mode isolation 
 """
 
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
@@ -87,6 +87,16 @@ async def worker_session(factory: async_sessionmaker[AsyncSession]) -> AsyncIter
     handler."""
     async with factory() as session, session.begin():
         yield session
+
+
+def db_ready_check(engine: AsyncEngine) -> Callable[[], Awaitable[None]]:
+    """Readiness check for /readyz: one round trip to the database."""
+
+    async def check() -> None:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+
+    return check
 
 
 # --- RLS migration helpers (call from Alembic: for s in enable_tenant_rls_sql("orders"):

@@ -70,7 +70,7 @@ Signature: `DirectUPI-Signature: t=1733047200,v1=5257a8…` = HMAC-SHA256(secret
 ```
 | HTTP | type | example codes |
 |---|---|---|
-| 400 | invalid_request_error | `unknown_field`, `amount_out_of_range`, `invalid_reference`, `return_url_not_allowed`, `invalid_idempotency_key` |
+| 400 | invalid_request_error | `unknown_field`, `invalid_parameter`, `amount_out_of_range`, `invalid_reference`, `return_url_not_allowed`, `invalid_idempotency_key` |
 | 401 | authentication_error | `missing_api_key`, `invalid_api_key`, `api_key_revoked` |
 | 403 | permission_error | `publishable_key_not_allowed`, `merchant_not_live`, `merchant_suspended`, `ip_not_allowed` |
 | 404 | not_found | `resource_missing` |
@@ -80,7 +80,9 @@ Signature: `DirectUPI-Signature: t=1733047200,v1=5257a8…` = HMAC-SHA256(secret
 | 500/502/503/504 | api_error | `internal_error`, `service_unavailable`, `upstream_timeout` |
 
 The catalogue is implemented in `libs/py-common` (`directupi_common.errors.CATALOGUE`). A code can only be raised
-if it is listed there; add new codes to this table and the catalogue in the same PR.
+if it is listed there; add new codes to this table and the catalogue in the same PR. Two internal-only codes
+exist for service-to-service calls and are never returned to merchants: `invalid_internal_token` (401) and
+`insufficient_scope` (403).
 
 ## 6. Versioning and deprecation
 `/v1` is stable: additive changes only. Breaking changes ship as a new dated `DirectUPI-Version`, with ≥ 6 months

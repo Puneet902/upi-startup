@@ -1,9 +1,9 @@
 import pytest
 from sqlalchemy import func, insert, select
 from sqlalchemy.exc import DBAPIError
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from directupi_common.db import TenantContext, tenant_session, worker_session
+from directupi_common.db import TenantContext, db_ready_check, tenant_session, worker_session
 from directupi_common.ids import RandomIdGenerator
 
 from .conftest import widgets
@@ -89,3 +89,7 @@ async def test_rollback_on_exception(app_factory: async_sessionmaker) -> None:  
             )
             raise RuntimeError("boom")
     assert await _visible(app_factory, ctx) == []
+
+
+async def test_db_ready_check(databases: tuple[AsyncEngine, AsyncEngine]) -> None:
+    await db_ready_check(databases[1])()

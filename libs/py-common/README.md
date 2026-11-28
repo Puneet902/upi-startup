@@ -15,6 +15,9 @@ Shared building blocks for every DirectUPI Python service (docs/02-services/READ
 | `outbox` | `add_event()`, `OutboxRelay` (`run_once`, `run(stop)`), `JetStreamPublisher` | Event row commits with the business change or not at all; relay claims rows with `SKIP LOCKED` (multi-replica safe), publishes with `Nats-Msg-Id` = event_id, retries with capped jittered backoff, stops a batch on failure to keep order, stores only redacted errors |
 | `inbox` | `process_once(factory, event, handler)` | Handler effects and the inbox row commit together; duplicates are skipped; tenant events run under that tenant's RLS context |
 | `idempotency` | `IdempotencyStore` (`begin` → `Proceed`/`Replay`, `complete`, `purge_expired`), `request_fingerprint()`, `validate_idempotency_key()` | Same key + same request replays; different request → 422 `idempotency_key_reused`; concurrent duplicates block then replay; failed requests don't burn the key; 24 h TTL |
+| `auth` | `InternalJwtVerifier`, `InternalJwtSigner`, `InternalClaims`, `keys_from_jwks()`, `jwk_from_public_key()` | EdDSA only (`alg: none`/HS256 confusion rejected before signature check), audience = this service, issuer `identity-service`, ≤ 5 min lifetime, 5 s leeway, strict claims (unknown claims rejected), expiry checked against the injected clock |
+| `web` | `create_app()`, `public()`, `cluster_internal()`, `require_scopes()`, `assert_routes_have_policy()`, `route_policies()`, `nats_ready_check()` | Every route declares a policy and a test enforces it; `X-Merchant-Id`/`X-Livemode` must match the token; `/healthz`, `/readyz` (checks run with timeouts, fail closed, no error text), `/metrics` (refused via proxies); request IDs (`req_`), security headers, error envelope for every failure, unknown fields → `unknown_field`, unmatched routes and methods → 404, no public OpenAPI/docs |
+| `otel` | `setup_tracing()`, `make_tracer_provider()`, `instrument_app()`, `inject_trace_headers()`, `extract_trace_context()` | W3C trace context across HTTP and event headers; probes excluded from traces; ratio sampling |
 | `money` | `require_paise()`, `paise_to_rupee_str()`, `rupee_str_to_paise()`, `format_inr()` | Integer paise only: floats, Decimals, strings and bools rejected; rupee strings parsed without floats; amount range limits are left to the owning service |
 
 ## Running the integration tests
@@ -25,6 +28,11 @@ They need real Postgres (and NATS for the publisher tests). Either:
 
 Each run creates a throwaway database and a `NOSUPERUSER NOBYPASSRLS` role (random password) so RLS really applies,
 then drops both. Without either source the tests **skip** locally and **fail** when `CI` is set.
+
+## Not yet here
+`require_role` and `require_recent_2fa` (docs/06 §3.2) need dashboard-session claims (role, 2FA time) that
+identity-service defines in task M1.2; they are added then. Readiness for "migrations at expected head" is added
+with the service template (M0.6), which owns Alembic.
 
 ## Known trade-offs
 - The phone pattern also masks 10-digit numbers starting 6–9 (and `91`+10 digits) that are not phones, for example

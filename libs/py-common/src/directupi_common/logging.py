@@ -99,6 +99,15 @@ def log_context(**fields: str | bool | None) -> Iterator[None]:
         _context.reset(token)
 
 
+def bind_log_context(**fields: str | bool | None) -> None:
+    """Add fields to the current context without a `with` block. The enclosing `log_context` (opened
+    by the request middleware) restores the previous values when the request ends."""
+    unknown = set(fields) - set(CONTEXT_FIELDS)
+    if unknown:
+        raise ValueError(f"unknown log context fields: {sorted(unknown)}")
+    _context.set({**_context.get(), **fields})
+
+
 # --- handler pieces ---
 
 _STD_ATTRS = frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {
