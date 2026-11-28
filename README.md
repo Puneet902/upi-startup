@@ -43,8 +43,9 @@ is written, so that Claude Code (or any engineer) can build the system one modul
 
 ## Status
 
-- Phase: **build started.** M0.1 (monorepo skeleton, Makefile, pre-commit, CODEOWNERS, PR template) done;
-  next is M0.2 (`libs/py-common` basics).
+- Phase: **build started.** Done: M0.1 (monorepo skeleton, Makefile, pre-commit, CODEOWNERS, PR template),
+  M0.2 (`libs/py-common`: settings, logging + redaction, errors, clock, IDs, money). Next: M0.3 (DB + RLS, outbox,
+  inbox, idempotency).
 
 ## Local setup
 

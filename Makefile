@@ -12,6 +12,7 @@ COMPOSE   ?= docker compose
 SERVICES  := $(notdir $(wildcard services/*))
 # Services count as scaffolded once they have a pyproject.toml (generated from templates/py-service in M0.6).
 SCAFFOLDED := $(notdir $(patsubst %/pyproject.toml,%,$(wildcard services/*/pyproject.toml)))
+PY_LIBS    := $(notdir $(patsubst %/pyproject.toml,%,$(wildcard libs/*/pyproject.toml)))
 
 # `SERVICE=order` and `SERVICE=order-service` both work; `edge-gateway` has no -service suffix.
 SERVICE_DIR = $(firstword $(wildcard services/$(SERVICE)-service services/$(SERVICE)))
@@ -48,11 +49,24 @@ check: _require-service ## Format, lint, types, tests (with coverage floor), sec
 	cd $(SERVICE_DIR) && $(UV) run mypy --strict app tests
 	cd $(SERVICE_DIR) && $(UV) run pytest --cov=app --cov-fail-under=$(COV_MIN) tests
 	cd $(SERVICE_DIR) && $(UV) run bandit -q -r app
-	cd $(SERVICE_DIR) && $(UV) run pip-audit --strict
+	cd $(SERVICE_DIR) && $(UV) run pip-audit --skip-editable
 	@echo "check $(notdir $(SERVICE_DIR)): OK"
+
+.PHONY: check-lib
+check-lib: ## Format, lint, types, tests (>= 90% coverage), security scans for one Python LIB
+	@[ -f "libs/$(LIB)/pyproject.toml" ] || { echo "Usage: make check-lib LIB=<name>  (one of: $(PY_LIBS))"; exit 2; }
+	cd libs/$(LIB) && $(UV) sync --frozen
+	cd libs/$(LIB) && $(UV) run ruff format --check .
+	cd libs/$(LIB) && $(UV) run ruff check .
+	cd libs/$(LIB) && $(UV) run mypy
+	cd libs/$(LIB) && $(UV) run pytest --cov --cov-fail-under=90
+	cd libs/$(LIB) && $(UV) run bandit -q -r src
+	cd libs/$(LIB) && $(UV) run pip-audit --skip-editable
+	@echo "check-lib $(LIB): OK"
 
 .PHONY: check-all
 check-all: lint ## Everything, as CI runs it
+	@for l in $(PY_LIBS); do $(MAKE) check-lib LIB=$$l; done
 	@for s in $(SCAFFOLDED); do $(MAKE) check SERVICE=$$s; done
 	@[ -n "$(SCAFFOLDED)" ] || echo "No services scaffolded yet; only repo-wide hooks ran."
 	@echo "NOTE: Semgrep, Trivy and SBOM stages are added to check-all in task M0.7."

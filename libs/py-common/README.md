@@ -1,0 +1,19 @@
+# directupi-common (`libs/py-common`)
+
+Shared building blocks for every DirectUPI Python service (docs/02-services/README.md). Import as
+`directupi_common`. Check it with `make check-lib LIB=py-common` (90% coverage floor).
+
+| Module | What it gives you | Rules it enforces |
+|---|---|---|
+| `settings` | `ServiceSettings` base class (env vars `DU_*`), `StrongSecret` field type, `load_settings()` | Refuses to start on missing/short/low-entropy/placeholder secrets; errors name the field, never the value; settings are frozen and unknown keys rejected |
+| `logging` | `configure_logging()`, `log_context(request_id=, merchant_id=, livemode=)`, `redact()`, `redact_value()` | One JSON line per record with `request_id`, `merchant_id`, `livemode` always present; message, args, extras and tracebacks are redacted (API keys, webhook secrets, JWTs, bearer/basic tokens, `key=value` secrets, emails → `***@domain`, VPAs → `***@handle`, Indian phone numbers → `[PHONE]`, sensitive dict keys → `[REDACTED]`) |
+| `errors` | `ApiError(code, message, param=)`, `CATALOGUE`, `internal_error()` | Only codes from docs/04 §5 can be raised; envelope matches docs/04; messages are redacted; 500s never carry exception text |
+| `clock` | `Clock` protocol, `SystemClock`, `FakeClock`, `to_wire()`, `ensure_utc()` | UTC only, naive datetimes rejected, `Z` suffix on the wire |
+| `ids` | `RandomIdGenerator`, `SequentialIdGenerator` (tests), `is_valid_id()`, `ulid_timestamp()` | Prefixed ULIDs from a closed prefix list (`mer ord crd mat whk evt key req`); add a prefix here and in the docs together |
+| `money` | `require_paise()`, `paise_to_rupee_str()`, `rupee_str_to_paise()`, `format_inr()` | Integer paise only: floats, Decimals, strings and bools rejected; rupee strings parsed without floats; amount range limits are left to the owning service |
+
+## Known trade-offs
+- The phone pattern also masks 10-digit numbers starting 6–9 (and `91`+10 digits) that are not phones, for example
+  some 12-digit UTRs. Over-redaction is the safe failure; log UTRs in a dedicated field only if a spec requires it.
+- Redaction is pattern-based. It is a safety net, not permission to log payloads: CLAUDE.md §5 still says never log
+  adapter payloads, full VPAs or phone numbers.

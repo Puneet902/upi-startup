@@ -77,4 +77,6 @@ directupi/
   `pyproject.toml` and a committed `uv.lock`; the lockfile records sha256 hashes for every package, which is how
   we meet "pin exact versions with hashes". `make check` runs `uv sync --frozen`, so a stale lock fails CI.
 - Shared lint/type rules live in the root `pyproject.toml` (ruff rule set, `mypy --strict`); services extend them.
+  The pre-commit mypy hook (`tools/precommit_mypy.py`) runs each project's own pinned mypy via `uv`, so `uv` must be
+  on `PATH` when committing.
 - Line endings are LF everywhere (`.gitattributes`). On Windows, run `make` from WSL.

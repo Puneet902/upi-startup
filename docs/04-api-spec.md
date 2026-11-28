@@ -79,6 +79,9 @@ Signature: `DirectUPI-Signature: t=1733047200,v1=5257a8…` = HMAC-SHA256(secret
 | 429 | rate_limit_error | `rate_limited` |
 | 500/502/503/504 | api_error | `internal_error`, `service_unavailable`, `upstream_timeout` |
 
+The catalogue is implemented in `libs/py-common` (`directupi_common.errors.CATALOGUE`). A code can only be raised
+if it is listed there; add new codes to this table and the catalogue in the same PR.
+
 ## 6. Versioning and deprecation
 `/v1` is stable: additive changes only. Breaking changes ship as a new dated `DirectUPI-Version`, with ≥ 6 months
 notice, changelog, and SDK major versions.
