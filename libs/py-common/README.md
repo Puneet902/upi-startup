@@ -10,7 +10,21 @@ Shared building blocks for every DirectUPI Python service (docs/02-services/READ
 | `errors` | `ApiError(code, message, param=)`, `CATALOGUE`, `internal_error()` | Only codes from docs/04 §5 can be raised; envelope matches docs/04; messages are redacted; 500s never carry exception text |
 | `clock` | `Clock` protocol, `SystemClock`, `FakeClock`, `to_wire()`, `ensure_utc()` | UTC only, naive datetimes rejected, `Z` suffix on the wire |
 | `ids` | `RandomIdGenerator`, `SequentialIdGenerator` (tests), `is_valid_id()`, `ulid_timestamp()` | Prefixed ULIDs from a closed prefix list (`mer ord crd mat whk evt key req`); add a prefix here and in the docs together |
+| `db` | `TenantContext`, `tenant_session()`, `worker_session()`, `create_engine()`, `enable_tenant_rls_sql()` / `disable_tenant_rls_sql()`, `add_standard_tables()` | Every request transaction sets `app.merchant_id` + `app.livemode` (transaction-local) so RLS isolates tenant and mode; RLS policy uses ENABLE + FORCE; no context means no rows (fails closed) |
+| `events` | `EventEnvelope`, `new_event()` | Envelope fields from docs/01 §4, strict validation, unknown fields rejected, subject `<test\|live>.<event_type>` |
+| `outbox` | `add_event()`, `OutboxRelay` (`run_once`, `run(stop)`), `JetStreamPublisher` | Event row commits with the business change or not at all; relay claims rows with `SKIP LOCKED` (multi-replica safe), publishes with `Nats-Msg-Id` = event_id, retries with capped jittered backoff, stops a batch on failure to keep order, stores only redacted errors |
+| `inbox` | `process_once(factory, event, handler)` | Handler effects and the inbox row commit together; duplicates are skipped; tenant events run under that tenant's RLS context |
+| `idempotency` | `IdempotencyStore` (`begin` → `Proceed`/`Replay`, `complete`, `purge_expired`), `request_fingerprint()`, `validate_idempotency_key()` | Same key + same request replays; different request → 422 `idempotency_key_reused`; concurrent duplicates block then replay; failed requests don't burn the key; 24 h TTL |
 | `money` | `require_paise()`, `paise_to_rupee_str()`, `rupee_str_to_paise()`, `format_inr()` | Integer paise only: floats, Decimals, strings and bools rejected; rupee strings parsed without floats; amount range limits are left to the owning service |
+
+## Running the integration tests
+They need real Postgres (and NATS for the publisher tests). Either:
+- have Docker available, and Testcontainers starts `postgres:16-alpine` and `nats:2.10-alpine`; or
+- point them at running servers: `DU_TEST_PG_DSN=postgresql+asyncpg://<superuser>@<host>:<port>/postgres` and
+  `DU_TEST_NATS_URL=nats://<host>:4222`.
+
+Each run creates a throwaway database and a `NOSUPERUSER NOBYPASSRLS` role (random password) so RLS really applies,
+then drops both. Without either source the tests **skip** locally and **fail** when `CI` is set.
 
 ## Known trade-offs
 - The phone pattern also masks 10-digit numbers starting 6–9 (and `91`+10 digits) that are not phones, for example

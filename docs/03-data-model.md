@@ -11,9 +11,14 @@
 - `created_at`, `updated_at` on mutable tables; `version INT` for optimistic locking where updates race.
 - PII columns: store hash (`HMAC-SHA256` with a per-environment key) for lookups + masked form for display; full
   values only where strictly needed, encrypted with pgcrypto/app-level AES-GCM.
-- Standard tables in every service: `outbox(id, event_type, payload jsonb, created_at, published_at, attempts)`,
-  `inbox(event_id PK, received_at)`, `idempotency_keys(key, merchant_id, livemode, request_hash, response jsonb,
-  status_code, created_at, PRIMARY KEY(merchant_id, livemode, key))`.
+- Standard tables in every service (defined once in `libs/py-common`, `add_standard_tables`):
+  `outbox(id = event_id, event_type, subject, payload jsonb = full envelope, created_at, next_attempt_at,
+  published_at, attempts, last_error)` with a partial index on pending rows; `inbox(event_id PK, received_at)`;
+  `idempotency_keys(key, merchant_id, livemode, request_hash, response jsonb, status_code, created_at,
+  PRIMARY KEY(merchant_id, livemode, key))`, where `response`/`status_code` stay NULL until the request completes
+  in the same transaction. `idempotency_keys` has the tenant RLS policy; `outbox` and `inbox` carry no tenant
+  columns and no RLS (the relay reads across tenants; each event's envelope carries `merchant_id` + `livemode`).
+- Tenant tables use `ENABLE` **and** `FORCE ROW LEVEL SECURITY`, so the policy also binds the table owner.
 - Migrations: Alembic, expand → migrate → contract across separate releases (docs/09 §6).
 
 ## 2. order_db

@@ -70,7 +70,7 @@ Signature: `DirectUPI-Signature: t=1733047200,v1=5257a8…` = HMAC-SHA256(secret
 ```
 | HTTP | type | example codes |
 |---|---|---|
-| 400 | invalid_request_error | `unknown_field`, `amount_out_of_range`, `invalid_reference`, `return_url_not_allowed` |
+| 400 | invalid_request_error | `unknown_field`, `amount_out_of_range`, `invalid_reference`, `return_url_not_allowed`, `invalid_idempotency_key` |
 | 401 | authentication_error | `missing_api_key`, `invalid_api_key`, `api_key_revoked` |
 | 403 | permission_error | `publishable_key_not_allowed`, `merchant_not_live`, `merchant_suspended`, `ip_not_allowed` |
 | 404 | not_found | `resource_missing` |

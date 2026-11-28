@@ -1,6 +1,5 @@
 """Base settings for every service. Config comes only from `DU_*` environment variables, and the
-service refuses to start if a required secret is missing or weak (CLAUDE.md §5, docs/06 §3.4).
-"""
+service refuses to start if a required secret is missing or weak (CLAUDE.md §5, docs/06 §3.4)."""
 
 import math
 from collections import Counter

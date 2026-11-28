@@ -1,6 +1,5 @@
 """Public error envelope and catalogue (docs/04 §5). Codes not in the catalogue cannot be raised:
-add a code here and to docs/04 in the same PR.
-"""
+add a code here and to docs/04 in the same PR."""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -45,6 +44,9 @@ CATALOGUE: dict[str, CatalogueEntry] = {
     "invalid_reference": _e(_IR, 400, "The reference is not valid."),
     "return_url_not_allowed": _e(
         _IR, 400, "The return URL is not on the merchant's allowed domains."
+    ),
+    "invalid_idempotency_key": _e(
+        _IR, 400, "Idempotency-Key must be 1-255 printable ASCII characters without spaces."
     ),
     "missing_api_key": _e(_AU, 401, "No API key was provided."),
     "invalid_api_key": _e(_AU, 401, "The API key is not valid."),
