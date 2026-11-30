@@ -1,0 +1,27 @@
+[project]
+name = "directupi-e2e"
+version = "0.1.0"
+description = "End-to-end tests against the local docker compose stack (test mode only)"
+requires-python = ">=3.12,<3.13"
+# directupi-common = token signing helpers; httpx = HTTP client.
+dependencies = ["directupi-common", "httpx==0.29.0"]
+
+[tool.uv.sources]
+directupi-common = { path = "../../libs/py-common", editable = true }
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["pytest==9.0.3", "mypy==1.13.0", "ruff==0.8.4"]
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["."]
+
+[tool.pytest.ini_options]
+addopts = "-q --strict-markers"

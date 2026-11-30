@@ -42,6 +42,9 @@ select = [
 ]
 ignore = ["PLR0913"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tests", "directupi_common", "contracts_check"]
+
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI declares dependencies as argument defaults; these calls are evaluated once on purpose.
 extend-immutable-calls = [

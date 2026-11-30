@@ -1,0 +1,30 @@
+[project]
+name = "py-service-template"
+version = "0.1.0"
+description = "Tests for templates/py-service: render it and run the generated service's checks"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+# cookiecutter = renders the template (docs/12 §2 names it)
+dev = ["cookiecutter==2.6.0", "pytest==9.0.3", "ruff==0.8.4", "mypy==1.13.0"]
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+extend-exclude = ["*cookiecutter*", "hooks"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["tests"]
+
+[[tool.mypy.overrides]]
+module = ["cookiecutter.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"

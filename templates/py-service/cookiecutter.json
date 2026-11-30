@@ -1,0 +1,5 @@
+{
+  "service_name": "hello-service",
+  "domain": "hello",
+  "description": "Example service generated from templates/py-service"
+}

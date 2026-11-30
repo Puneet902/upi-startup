@@ -25,7 +25,7 @@ COV_MIN   = $(if $(filter $(notdir $(SERVICE_DIR)),$(CRITICAL)),90,80)
 
 .PHONY: help
 help: ## List targets
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-16s\033[0m %s\n",$$1,$$2}'
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-16s\033[0m %s\n",$$1,$$2}'
 
 .PHONY: bootstrap
 bootstrap: ## Install the dev toolchain and git hooks
@@ -78,6 +78,22 @@ check-tool: ## Format, lint, types, tests, scans for one Python TOOL under tools
 	cd tools/$(TOOL) && $(UV) run pip-audit --skip-editable
 	@echo "check-tool $(TOOL): OK"
 
+.PHONY: new-service
+new-service: ## Generate services/NAME from templates/py-service (DOMAIN defaults to NAME without -service)
+	@[ -n "$(NAME)" ] || { echo "Usage: make new-service NAME=<name>-service [DOMAIN=<domain>]"; exit 2; }
+	@[ ! -e "services/$(NAME)/pyproject.toml" ] || { echo "services/$(NAME) already scaffolded"; exit 2; }
+	cd templates/py-service && $(UV) run --frozen cookiecutter . --no-input -o ../../services -f 		service_name=$(NAME) domain=$(or $(DOMAIN),$(subst -,_,$(patsubst %-service,%,$(NAME))))
+	cd services/$(NAME) && $(UV) lock
+
+.PHONY: hello
+hello: ## Generate the M0 exit-check service into .build/hello-service
+	cd templates/py-service && $(UV) run --frozen cookiecutter . --no-input -o ../../.build -f
+	cd .build/hello-service && $(UV) lock
+
+.PHONY: check-template
+check-template: ## Render templates/py-service and run the generated service's full checks
+	cd templates/py-service && $(UV) sync --frozen && $(UV) run pytest
+
 .PHONY: contracts
 contracts: ## Validate contracts/ and reject N-1 breaking changes vs CONTRACTS_BASE (default origin/main)
 	cd tools/contracts-check && $(UV) run --frozen python -m contracts_check --root ../.. --base $(CONTRACTS_BASE)
@@ -87,24 +103,33 @@ check-all: lint ## Everything, as CI runs it
 	@for l in $(PY_LIBS); do $(MAKE) check-lib LIB=$$l; done
 	@for t in $(PY_TOOLS); do $(MAKE) check-tool TOOL=$$t; done
 	$(MAKE) contracts
+	$(MAKE) check-template
 	@for s in $(SCAFFOLDED); do $(MAKE) check SERVICE=$$s; done
 	@[ -n "$(SCAFFOLDED)" ] || echo "No services scaffolded yet; only repo-wide hooks ran."
 	@echo "NOTE: Semgrep, Trivy and SBOM stages are added to check-all in task M0.7."
 
+.PHONY: dev-env
+dev-env: ## Create local-only .env and .dev/ secrets (random, gitignored); keeps an existing .env
+	cd libs/py-common && $(UV) run --frozen python -m directupi_common.devenv --root ../..
+
 .PHONY: up
-up: ## Start the local stack with docker compose
-	@[ -f docker-compose.yml ] || { echo "docker-compose.yml arrives in task M0.6"; exit 2; }
+up: ## Start the local stack (Postgres, NATS, Redis, Jaeger, Prometheus, Grafana)
+	@[ -f .env ] || { echo "No .env: run make dev-env first"; exit 2; }
 	$(COMPOSE) up -d --wait
 
 .PHONY: down
 down: ## Stop the local stack (keeps volumes)
-	@[ -f docker-compose.yml ] || { echo "docker-compose.yml arrives in task M0.6"; exit 2; }
-	$(COMPOSE) down
+	$(COMPOSE) --profile m0 down
 
 .PHONY: e2e
-e2e: ## End-to-end tests against the compose stack (test mode only)
-	@[ -d tests/e2e ] || { echo "E2E suite arrives in milestone M2"; exit 2; }
-	$(UV) run pytest tests/e2e
+e2e: ## End-to-end tests against the running compose stack (test mode only)
+	cd tests/e2e && $(UV) sync --frozen && $(UV) run pytest
+
+.PHONY: m0-exit
+m0-exit: hello ## M0 exit check: hello-service in compose, write -> outbox -> NATS -> inbox, RLS on
+	@[ -f .env ] || { echo "No .env: run make dev-env first"; exit 2; }
+	$(COMPOSE) --profile m0 up -d --build --wait
+	cd tests/e2e && $(UV) sync --frozen && $(UV) run pytest test_m0_exit.py
 
 .PHONY: migrate
 migrate: _require-service ## Apply Alembic migrations for one SERVICE (local stack only)

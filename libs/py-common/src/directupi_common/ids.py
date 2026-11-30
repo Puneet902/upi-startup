@@ -48,17 +48,33 @@ def _millis(clock: Clock) -> int:
     return (clock.now() - _EPOCH) // timedelta(milliseconds=1)
 
 
-def _check_prefix(prefix: str) -> None:
-    if prefix not in KNOWN_PREFIXES:
+_PREFIX_RE = re.compile(r"[a-z]{2,8}", re.ASCII)
+
+
+def _allowed(extra: frozenset[str]) -> frozenset[str]:
+    bad = [p for p in extra if not _PREFIX_RE.fullmatch(p)]
+    if bad:
+        raise IdError(f"invalid ID prefixes {bad}")
+    return KNOWN_PREFIXES | extra
+
+
+def _check_prefix(prefix: str, allowed: frozenset[str] = KNOWN_PREFIXES) -> None:
+    if prefix not in allowed:
         raise IdError(f"unknown ID prefix {prefix!r}; add it to KNOWN_PREFIXES with a doc update")
 
 
 class RandomIdGenerator:
-    def __init__(self, clock: Clock | None = None) -> None:
+    """`extra_prefixes` lets a service add prefixes for objects only it owns (documented in its
+    spec)."""
+
+    def __init__(
+        self, clock: Clock | None = None, *, extra_prefixes: frozenset[str] = frozenset()
+    ) -> None:
         self._clock = clock or SystemClock()
+        self._allowed = _allowed(extra_prefixes)
 
     def new(self, prefix: str) -> str:
-        _check_prefix(prefix)
+        _check_prefix(prefix, self._allowed)
         return f"{prefix}_{_ulid(_millis(self._clock), secrets.randbits(80))}"
 
 
@@ -75,9 +91,11 @@ class SequentialIdGenerator:
         return f"{prefix}_{_ulid(_millis(self._clock), self._counter)}"
 
 
-def is_valid_id(value: str, prefix: str | None = None) -> bool:
+def is_valid_id(
+    value: str, prefix: str | None = None, *, extra_prefixes: frozenset[str] = frozenset()
+) -> bool:
     match = _ID_RE.fullmatch(value)
-    if match is None or match.group(1) not in KNOWN_PREFIXES:
+    if match is None or match.group(1) not in KNOWN_PREFIXES | extra_prefixes:
         return False
     return prefix is None or match.group(1) == prefix
 

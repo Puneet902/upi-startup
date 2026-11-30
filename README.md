@@ -46,15 +46,19 @@ is written, so that Claude Code (or any engineer) can build the system one modul
 - Phase: **build started.** Done: M0.1 (monorepo skeleton, Makefile, pre-commit, CODEOWNERS, PR template),
   M0.2 (`libs/py-common`: settings, logging + redaction, errors, clock, IDs, money), M0.3 (`libs/py-common`: DB
   session + RLS, outbox + relay, inbox, idempotency). M0.4 (`libs/py-common`: internal JWT, route policies, health/metrics, request IDs, OTel). M0.5 (`contracts/`: event envelope schema, OpenAPI skeleton,
-  `make contracts` validation + N−1 compatibility). Next: M0.6 (service template + docker compose).
+  `make contracts` validation + N−1 compatibility). M0.6 (`templates/py-service`, docker compose, `make new-service`, `make m0-exit`). Next: M0.7 (CI pipeline).
 
 ## Local setup
 
 Needs Python 3.12, [uv](https://docs.astral.sh/uv/), GNU make and Docker (on Windows, use WSL).
 
 ```
-make bootstrap   # installs the dev toolchain from uv.lock and the pre-commit hooks
-make help        # list all targets
+make bootstrap                       # dev toolchain from uv.lock + pre-commit hooks
+make dev-env                         # local-only .env and .dev/ secrets (random, gitignored)
+make up                              # Postgres, NATS, Redis, Jaeger (:16686), Prometheus (:9090), Grafana (:3000)
+make new-service NAME=order-service  # scaffold a service from templates/py-service
+make m0-exit                         # build + run the generated hello-service and its end-to-end check
+make help                            # everything else
 ```
 - Launch gates (must pass before live money, see [`docs/15-compliance.md`](docs/15-compliance.md)):
   G1 bank/PhonePe written OK · G2 fintech lawyer opinion · G3 external VAPT.

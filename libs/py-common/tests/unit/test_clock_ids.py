@@ -110,3 +110,14 @@ class TestIds:
         aware = dt.replace(tzinfo=UTC, microsecond=(dt.microsecond // 1000) * 1000)
         new_id = RandomIdGenerator(FakeClock(aware)).new("crd")
         assert ulid_timestamp(new_id) == aware
+
+
+def test_extra_prefixes() -> None:
+    gen = RandomIdGenerator(extra_prefixes=frozenset({"nte"}))
+    note = gen.new("nte")
+    assert is_valid_id(note, "nte", extra_prefixes=frozenset({"nte"}))
+    assert not is_valid_id(note)
+    with pytest.raises(IdError):
+        RandomIdGenerator(extra_prefixes=frozenset({"BAD!"}))
+    with pytest.raises(IdError):
+        RandomIdGenerator().new("nte")

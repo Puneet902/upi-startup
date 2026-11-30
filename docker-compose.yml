@@ -1,0 +1,133 @@
+# Local stack (docs/09 §2 "local"). Test data only. Every port binds to 127.0.0.1.
+# Passwords and the dev JWT key come from .env, created by `make dev-env` (gitignored, random per machine).
+# Simulator, MailHog and MinIO join in M2/M3 when their services exist.
+name: directupi
+
+x-hardened: &hardened
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-hello: &hello
+  <<: *hardened
+  profiles: [m0]
+  image: directupi/hello-service:local
+  build:
+    context: .
+    dockerfile: .build/hello-service/Dockerfile
+    args:
+      SERVICE_DIR: .build/hello-service
+  environment: &hello-env
+    DU_SERVICE_NAME: hello-service
+    DU_ENVIRONMENT: local
+    DU_LOG_LEVEL: INFO
+    DU_DATABASE_URL: postgresql+asyncpg://hello_app:${HELLO_APP_PASSWORD:?run make dev-env}@postgres:5432/hello
+    DU_INTERNAL_JWKS: ${DU_INTERNAL_JWKS:?run make dev-env}
+    DU_NATS_URL: nats://nats:4222
+    DU_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make dev-env}
+      HELLO_OWNER_PASSWORD: ${HELLO_OWNER_PASSWORD:?run make dev-env}
+      HELLO_APP_PASSWORD: ${HELLO_APP_PASSWORD:?run make dev-env}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/local/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 30
+
+  nats:
+    image: nats:2.10.24-alpine
+    command: ["-c", "/etc/nats/nats.conf"]
+    ports: ["127.0.0.1:4222:4222", "127.0.0.1:8222:8222"]
+    volumes:
+      - ./deploy/local/nats.conf:/etc/nats/nats.conf:ro
+      - natsdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- 'http://127.0.0.1:8222/healthz?js-enabled-only=true'"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7.4.1-alpine
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run make dev-env}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?run make dev-env}
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.64.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["127.0.0.1:16686:16686", "127.0.0.1:4318:4318"]
+
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    volumes: ["./deploy/local/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run make dev-env}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./deploy/local/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafanadata:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus, jaeger]
+
+  # --- M0 exit check (profile m0): generated hello-service, see `make m0-exit` ---
+  hello-migrate:
+    <<: *hello
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *hello-env
+      DU_DATABASE_URL: postgresql+asyncpg://hello_owner:${HELLO_OWNER_PASSWORD:?run make dev-env}@postgres:5432/hello
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  hello-api:
+    <<: *hello
+    ports: ["127.0.0.1:8001:8000"]
+    depends_on:
+      hello-migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 2s
+      retries: 30
+
+  hello-relay:
+    <<: *hello
+    command: ["python", "-m", "app.workers.relay"]
+    depends_on:
+      hello-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+
+  hello-consumer:
+    <<: *hello
+    command: ["python", "-m", "app.workers.consumer"]
+    depends_on:
+      hello-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+
+volumes:
+  pgdata:
+  natsdata:
+  redisdata:
+  grafanadata:

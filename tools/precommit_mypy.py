@@ -23,6 +23,8 @@ def project_root(path: Path) -> Path:
 def main(argv: list[str]) -> int:
     groups: dict[Path, list[str]] = {}
     for name in argv:
+        if "{{" in name:  # unrendered template files: checked after rendering (make check-template)
+            continue
         root = project_root(Path(name))
         groups.setdefault(root, []).append(str(Path(name).resolve()))
     status = 0

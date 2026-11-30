@@ -80,3 +80,6 @@ directupi/
   The pre-commit mypy hook (`tools/precommit_mypy.py`) runs each project's own pinned mypy via `uv`, so `uv` must be
   on `PATH` when committing.
 - Line endings are LF everywhere (`.gitattributes`). On Windows, run `make` from WSL.
+- New services come only from `make new-service NAME=<name>` (renders `templates/py-service`). The template's
+  `notes` resource is an EXAMPLE of the write → outbox → relay → consumer → inbox path; replace it.
+  `make check-template` renders the template and runs the generated service's full checks in CI.

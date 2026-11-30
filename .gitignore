@@ -54,3 +54,9 @@ reports/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Generated services (template tests, make hello)
+.build/
+
+# Local dev secrets from make dev-env (random per machine)
+.dev/
