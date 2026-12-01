@@ -112,7 +112,8 @@ semgrep: semgrep-test ## SAST: project invariant rules (any finding fails) + reg
 	$(UV) run --frozen semgrep scan --error --metrics=off --disable-version-check \
 		--config .semgrep/directupi.yaml --exclude .semgrep --exclude research --exclude docs .
 	$(if $(strip $(SEMGREP_REGISTRY)),$(UV) run --frozen semgrep scan --error --severity ERROR \
-		--metrics=off --disable-version-check $(SEMGREP_REGISTRY) --exclude research --exclude docs .)
+		--metrics=off --disable-version-check $(SEMGREP_REGISTRY) --exclude .semgrep --exclude research \
+		--exclude docs .)
 
 .PHONY: secrets-scan
 secrets-scan: ## gitleaks over the whole git history
@@ -123,7 +124,8 @@ secrets-scan: ## gitleaks over the whole git history
 trivy-fs: ## Trivy on the repo: dependency CVEs, secrets, Dockerfile/compose misconfig (HIGH/CRITICAL fail)
 	@command -v trivy >/dev/null || { echo "trivy not installed: tools/ci/install-scanners.sh"; exit 2; }
 	trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed \
-		--skip-dirs research --skip-dirs .build .
+		--skip-dirs research --skip-dirs .build --skip-dirs .dev --skip-files .env .
+# .dev/ and .env hold the gitignored local-only secrets from `make dev-env`; gitleaks guards every commit.
 
 .PHONY: scan-images
 scan-images: ## Build and Trivy-scan every scaffolded service image (HIGH/CRITICAL fail)
