@@ -15,6 +15,10 @@ SCAFFOLDED := $(notdir $(patsubst %/pyproject.toml,%,$(wildcard services/*/pypro
 PY_LIBS    := $(notdir $(patsubst %/pyproject.toml,%,$(wildcard libs/*/pyproject.toml)))
 PY_TOOLS   := $(notdir $(patsubst %/pyproject.toml,%,$(wildcard tools/*/pyproject.toml)))
 CONTRACTS_BASE ?= origin/main
+REPORTS    := reports
+# Registry rulesets need network; set SEMGREP_REGISTRY= to run only the project rules offline.
+SEMGREP_REGISTRY ?= --config p/python --config p/secrets
+PY_PROJECTS := $(patsubst %/pyproject.toml,%,$(wildcard libs/*/pyproject.toml tools/*/pyproject.toml services/*/pyproject.toml))
 
 # `SERVICE=order` and `SERVICE=order-service` both work; `edge-gateway` has no -service suffix.
 SERVICE_DIR = $(firstword $(wildcard services/$(SERVICE)-service services/$(SERVICE)))
@@ -82,7 +86,7 @@ check-tool: ## Format, lint, types, tests, scans for one Python TOOL under tools
 new-service: ## Generate services/NAME from templates/py-service (DOMAIN defaults to NAME without -service)
 	@[ -n "$(NAME)" ] || { echo "Usage: make new-service NAME=<name>-service [DOMAIN=<domain>]"; exit 2; }
 	@[ ! -e "services/$(NAME)/pyproject.toml" ] || { echo "services/$(NAME) already scaffolded"; exit 2; }
-	cd templates/py-service && $(UV) run --frozen cookiecutter . --no-input -o ../../services -f 		service_name=$(NAME) domain=$(or $(DOMAIN),$(subst -,_,$(patsubst %-service,%,$(NAME))))
+	cd templates/py-service && $(UV) run --frozen cookiecutter . --no-input -o ../../services -f service_name=$(NAME) domain=$(or $(DOMAIN),$(subst -,_,$(patsubst %-service,%,$(NAME))))
 	cd services/$(NAME) && $(UV) lock
 
 .PHONY: hello
@@ -98,15 +102,60 @@ check-template: ## Render templates/py-service and run the generated service's f
 contracts: ## Validate contracts/ and reject N-1 breaking changes vs CONTRACTS_BASE (default origin/main)
 	cd tools/contracts-check && $(UV) run --frozen python -m contracts_check --root ../.. --base $(CONTRACTS_BASE)
 
+.PHONY: semgrep-test
+semgrep-test: ## Test the project Semgrep rules against their annotated examples
+	$(UV) run --frozen semgrep --test --metrics=off --disable-version-check \
+		--config .semgrep/directupi.yaml .semgrep/directupi.py
+
+.PHONY: semgrep
+semgrep: semgrep-test ## SAST: project invariant rules (any finding fails) + registry rules (ERROR fails)
+	$(UV) run --frozen semgrep scan --error --metrics=off --disable-version-check \
+		--config .semgrep/directupi.yaml --exclude .semgrep --exclude research --exclude docs .
+	$(if $(strip $(SEMGREP_REGISTRY)),$(UV) run --frozen semgrep scan --error --severity ERROR \
+		--metrics=off --disable-version-check $(SEMGREP_REGISTRY) --exclude research --exclude docs .)
+
+.PHONY: secrets-scan
+secrets-scan: ## gitleaks over the whole git history
+	@command -v gitleaks >/dev/null || { echo "gitleaks not installed: tools/ci/install-scanners.sh"; exit 2; }
+	gitleaks git --redact --no-banner .
+
+.PHONY: trivy-fs
+trivy-fs: ## Trivy on the repo: dependency CVEs, secrets, Dockerfile/compose misconfig (HIGH/CRITICAL fail)
+	@command -v trivy >/dev/null || { echo "trivy not installed: tools/ci/install-scanners.sh"; exit 2; }
+	trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed \
+		--skip-dirs research --skip-dirs .build .
+
+.PHONY: scan-images
+scan-images: ## Build and Trivy-scan every scaffolded service image (HIGH/CRITICAL fail)
+	@for s in $(SCAFFOLDED); do \
+		docker build -q -f services/$$s/Dockerfile -t directupi/$$s:ci . && \
+		trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed directupi/$$s:ci || exit 1; \
+	done
+	@[ -n "$(SCAFFOLDED)" ] || echo "scan-images: no services scaffolded yet"
+
+.PHONY: sbom
+sbom: ## CycloneDX SBOM (JSON) per Python project into reports/sbom/
+	@mkdir -p $(REPORTS)/sbom
+	@for d in $(PY_PROJECTS); do \
+		n=$$(basename $$d); \
+		(cd $$d && $(UV) export --frozen --no-dev --no-hashes --no-emit-project \
+			--no-emit-package directupi-common -q -o $(CURDIR)/$(REPORTS)/sbom/$$n.txt) && \
+		$(UV) run --frozen cyclonedx-py requirements $(REPORTS)/sbom/$$n.txt \
+			--of JSON -o $(REPORTS)/sbom/$$n.cdx.json && echo "sbom: $(REPORTS)/sbom/$$n.cdx.json" || exit 1; \
+	done
+
 .PHONY: check-all
-check-all: lint ## Everything, as CI runs it
+check-all: lint ## Everything, as CI runs it (fails closed if a scanner is missing)
 	@for l in $(PY_LIBS); do $(MAKE) check-lib LIB=$$l; done
 	@for t in $(PY_TOOLS); do $(MAKE) check-tool TOOL=$$t; done
 	$(MAKE) contracts
 	$(MAKE) check-template
 	@for s in $(SCAFFOLDED); do $(MAKE) check SERVICE=$$s; done
-	@[ -n "$(SCAFFOLDED)" ] || echo "No services scaffolded yet; only repo-wide hooks ran."
-	@echo "NOTE: Semgrep, Trivy and SBOM stages are added to check-all in task M0.7."
+	$(MAKE) semgrep
+	$(MAKE) secrets-scan
+	$(MAKE) trivy-fs
+	$(MAKE) scan-images
+	$(MAKE) sbom
 
 .PHONY: dev-env
 dev-env: ## Create local-only .env and .dev/ secrets (random, gitignored); keeps an existing .env

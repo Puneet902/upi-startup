@@ -1,0 +1,95 @@
+# Project rules that encode CLAUDE.md invariants. Tested by `make semgrep-test` (see .semgrep/tests/).
+# Suppress only with `# nosemgrep: <rule-id>` plus a reason on the same line, reviewed in the PR.
+rules:
+  - id: paise-must-be-int
+    languages: [python]
+    severity: ERROR
+    message: Money is integer paise (CLAUDE.md invariant 3). Annotate `*_paise` as `int`, never float/Decimal.
+    patterns:
+      - pattern-either:
+          - pattern: "$NAME: float"
+          - pattern: "$NAME: float = $V"
+          - pattern: "$NAME: Decimal"
+          - pattern: "$NAME: Decimal = $V"
+          - pattern: "$NAME = float(...)"
+          - pattern: "$NAME = Decimal(...)"
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: .*_paise$
+
+  - id: no-float-money-columns
+    languages: [python]
+    severity: ERROR
+    message: Money columns are BIGINT paise (docs/03 §1). Use BigInteger, never Float/Numeric.
+    pattern-either:
+      - pattern: Column($NAME, Float, ...)
+      - pattern: Column($NAME, Numeric, ...)
+      - pattern: sa.Column($NAME, sa.Float, ...)
+      - pattern: sa.Column($NAME, sa.Numeric, ...)
+
+  - id: tls-verification-disabled
+    languages: [python]
+    severity: ERROR
+    message: Never disable TLS verification (CLAUDE.md §7).
+    pattern-either:
+      - pattern: $F(..., verify=False, ...)
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: $CTX.check_hostname = False
+
+  - id: subprocess-shell
+    languages: [python]
+    severity: ERROR
+    message: No shell=True. Pass a fixed argv list.
+    pattern: subprocess.$F(..., shell=True, ...)
+
+  - id: sql-built-from-strings
+    languages: [python]
+    severity: ERROR
+    message: >
+      No string-built SQL (CLAUDE.md §5). Use bound parameters. Only validated identifiers in DDL may be
+      interpolated, with a `# nosemgrep: sql-built-from-strings` and the reason.
+    pattern-either:
+      - pattern: text(f"...")
+      - pattern: sqlalchemy.text(f"...")
+      - pattern: text("..." % ...)
+      - pattern: text("...".format(...))
+      - pattern: text("..." + ...)
+      - pattern: $CONN.execute(f"...", ...)
+
+  - id: insecure-random
+    languages: [python]
+    severity: ERROR
+    message: Use `secrets`, not `random`, for IDs, tokens, jitter and anything security-relevant.
+    pattern-either:
+      - pattern: random.random()
+      - pattern: random.randint(...)
+      - pattern: random.choice(...)
+      - pattern: random.uniform(...)
+      - pattern: random.getrandbits(...)
+
+  - id: jwt-decode-without-algorithms
+    languages: [python]
+    severity: ERROR
+    message: jwt.decode must pin `algorithms=[...]` (alg confusion). Prefer directupi_common.auth.
+    patterns:
+      - pattern: jwt.decode(...)
+      - pattern-not: jwt.decode(..., algorithms=$A, ...)
+      - pattern-not: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+
+  - id: no-print
+    languages: [python]
+    severity: WARNING
+    message: Use the structured logger (libs/py-common logging), not print.
+    pattern: print(...)
+    paths:
+      include: ["*/app/*", "*/src/*"]
+
+  - id: naive-datetime
+    languages: [python]
+    severity: ERROR
+    message: UTC everywhere (CLAUDE.md §5). Use an injected Clock or datetime.now(UTC).
+    pattern-either:
+      - pattern: datetime.utcnow()
+      - pattern: datetime.now()
+      - pattern: datetime.datetime.utcnow()
+      - pattern: datetime.datetime.now()

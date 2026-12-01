@@ -45,6 +45,12 @@ zones/hostnames (`*.dev.`, `*.staging.`). No prod data copies to lower environme
 
 ## 3. CI/CD pipeline
 
+The whole pipeline up to the image scan is `make check-all` (see `.github/workflows/ci.yml`, which only installs
+the pinned scanners with `tools/ci/install-scanners.sh` and runs it). Project Semgrep rules live in
+`.semgrep/directupi.yaml` with tests in `.semgrep/directupi.py`; they encode CLAUDE.md invariants (integer paise,
+no TLS bypass, no string-built SQL, pinned JWT algorithms, UTC only). Image signing, push and deploy stages are
+added with the infrastructure in M7.
+
 ```
 PR opened
   └─ CI: format · lint · type-check · unit · integration (Testcontainers) · contract tests · SAST · dep audit ·

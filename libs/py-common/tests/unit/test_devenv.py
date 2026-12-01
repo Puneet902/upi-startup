@@ -55,3 +55,11 @@ def test_two_runs_differ(tmp_path: Path) -> None:
     main(["--root", str(a)])
     main(["--root", str(b)])
     assert _env(a)["POSTGRES_PASSWORD"] != _env(b)["POSTGRES_PASSWORD"]
+
+
+def test_ddl_rejects_unsafe_values() -> None:
+    from directupi_common.testing import _ddl
+
+    assert "du_x" in str(_ddl('DROP ROLE "{r}"', r="du_x"))
+    with pytest.raises(ValueError, match="unsafe"):
+        _ddl('DROP ROLE "{r}"', r='x"; DROP TABLE t; --')
