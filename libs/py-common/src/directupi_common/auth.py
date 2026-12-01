@@ -26,6 +26,9 @@ MAX_TTL = timedelta(minutes=5)
 DEFAULT_LEEWAY = timedelta(seconds=5)
 _REQUIRED = ["sub", "aud", "jti", "iat", "exp", "iss"]
 ActorType = Literal["api_key", "user", "service"]
+# Dashboard roles (identity-service spec §2); permissions per role are in docs/02-services/identity-
+# service.md.
+Role = Literal["owner", "admin", "developer", "finance", "viewer"]
 
 
 class AuthError(Exception):
@@ -51,6 +54,9 @@ class InternalClaims(BaseModel):
     iat: int
     exp: int
     iss: Literal["identity-service"]
+    # Only for actor_type "user": the member's role and when they last completed 2FA (unix seconds).
+    role: Role | None = None
+    mfa_at: int | None = None
 
 
 def _b64url(data: bytes) -> str:
@@ -120,6 +126,8 @@ class InternalJwtSigner:
         actor_type: ActorType,
         scopes: list[str],
         audience: str,
+        role: Role | None = None,
+        mfa_at: int | None = None,
     ) -> str:
         iat = int(self._clock.now().timestamp())
         payload = {
@@ -134,6 +142,10 @@ class InternalJwtSigner:
             "exp": iat + int(self._ttl.total_seconds()),
             "iss": ISSUER,
         }
+        if role is not None:
+            payload["role"] = role
+        if mfa_at is not None:
+            payload["mfa_at"] = mfa_at
         return jwt.encode(payload, self._key, algorithm=ALGORITHM, headers={"kid": self._kid})
 
 
@@ -155,6 +167,10 @@ class InternalJwtVerifier:
         self._clock = clock or SystemClock()
         self._leeway = int(leeway.total_seconds())
         self._max_ttl = int(max_ttl.total_seconds())
+
+    @property
+    def clock(self) -> Clock:
+        return self._clock
 
     def verify(self, token: str) -> InternalClaims:
         try:

@@ -65,6 +65,10 @@ async def temporary_database(
                 role=role,
             )
         )
+        # Serial/identity columns need their sequence (same grant the deployment role gets).
+        await conn.execute(
+            _ddl('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "{role}"', role=role)
+        )
     app_url = base.set(username=role, password=password)
     app = create_async_engine(app_url)
     try:

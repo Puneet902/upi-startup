@@ -49,12 +49,26 @@ CATALOGUE: dict[str, CatalogueEntry] = {
         _IR, 400, "Idempotency-Key must be 1-255 printable ASCII characters without spaces."
     ),
     "invalid_parameter": _e(_IR, 400, "A request parameter is missing or has the wrong type."),
+    "weak_password": _e(_IR, 400, "Choose a stronger password."),
+    "invalid_token": _e(_IR, 400, "This link is invalid or has expired."),
+    "request_too_large": _e(_IR, 413, "The request body is too large."),
     "missing_api_key": _e(_AU, 401, "No API key was provided."),
+    "invalid_credentials": _e(_AU, 401, "The email or password is incorrect."),
+    "invalid_second_factor": _e(_AU, 401, "The verification code is incorrect or expired."),
+    "session_invalid": _e(_AU, 401, "Your session has ended. Log in again."),
     "invalid_api_key": _e(_AU, 401, "The API key is not valid."),
     "api_key_revoked": _e(_AU, 401, "The API key has been revoked."),
     # Internal-only (service-to-service); edge-gateway never forwards these to merchants.
     "invalid_internal_token": _e(_AU, 401, "The internal token is missing or invalid."),
     "insufficient_scope": _e(_PE, 403, "The caller is not allowed to perform this action."),
+    "step_up_required": _e(_PE, 403, "Confirm with two-factor authentication to continue."),
+    "email_not_verified": _e(_PE, 403, "Verify your email address before logging in."),
+    "csrf_failed": _e(
+        _PE, 403, "The request could not be verified. Reload the page and try again."
+    ),
+    "secret_key_not_allowed_in_browser": _e(
+        _PE, 403, "Secret keys can't be used from a browser. Call the API from your server."
+    ),
     "publishable_key_not_allowed": _e(_PE, 403, "A publishable key cannot call this endpoint."),
     "merchant_not_live": _e(_PE, 403, "The merchant is not enabled for live mode."),
     "merchant_suspended": _e(_PE, 403, "The merchant account is suspended."),
@@ -63,6 +77,11 @@ CATALOGUE: dict[str, CatalogueEntry] = {
     "reference_in_use": _e(_CO, 409, "An order with this reference already exists."),
     "amount_slots_exhausted": _e(
         _CO, 409, "No unique amount is available right now. Try again shortly."
+    ),
+    "already_member": _e(_CO, 409, "This person is already on the team."),
+    "last_owner": _e(_CO, 409, "A team must keep at least one owner."),
+    "idempotency_request_in_progress": _e(
+        _CO, 409, "A request with this idempotency key is still being processed. Retry shortly."
     ),
     "order_not_cancellable": _e(_CO, 409, "The order can no longer be cancelled."),
     "idempotency_key_reused": _e(
@@ -96,7 +115,14 @@ class ErrorEnvelope(BaseModel):
 class ApiError(Exception):
     """Raise from handlers; the HTTP layer turns it into the envelope with the request id."""
 
-    def __init__(self, code: str, message: str | None = None, *, param: str | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str | None = None,
+        *,
+        param: str | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         entry = CATALOGUE.get(code)
         if entry is None:
             raise ValueError(f"error code {code!r} is not in the error catalogue (docs/04 §5)")
@@ -105,6 +131,7 @@ class ApiError(Exception):
         self.http_status = entry.http_status
         self.message = redact(message) if message else entry.message
         self.param = param
+        self.headers = dict(headers or {})  # e.g. Retry-After on rate_limited
         super().__init__(f"{code}: {self.message}")
 
     def to_envelope(self, request_id: str) -> ErrorEnvelope:

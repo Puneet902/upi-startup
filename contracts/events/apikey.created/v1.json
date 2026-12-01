@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/apikey.created/v1.json",
+  "title": "apikey.created",
+  "description": "An API key was created (never contains the secret).",
+  "type": "object",
+  "required": [
+    "key_id",
+    "kind",
+    "created_by"
+  ],
+  "properties": {
+    "key_id": {
+      "type": "string",
+      "pattern": "^key_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "sk",
+        "pk"
+      ]
+    },
+    "created_by": {
+      "type": "string",
+      "pattern": "^usr_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    }
+  }
+}

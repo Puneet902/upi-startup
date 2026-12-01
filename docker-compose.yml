@@ -1,6 +1,7 @@
 # Local stack (docs/09 §2 "local"). Test data only. Every port binds to 127.0.0.1.
 # Passwords and the dev JWT key come from .env, created by `make dev-env` (gitignored, random per machine).
-# Simulator, MailHog and MinIO join in M2/M3 when their services exist.
+# Profiles: m0 = generated hello-service (M0 exit), m1 = identity-service + edge-gateway (M1 exit).
+# The simulator and MinIO join in M2/M3 when their services exist.
 name: directupi
 
 x-hardened: &hardened
@@ -27,22 +28,79 @@ x-hello: &hello
     DU_NATS_URL: nats://nats:4222
     DU_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
 
+x-identity: &identity
+  <<: *hardened
+  profiles: [m1]
+  image: directupi/identity-service:local
+  build:
+    context: .
+    dockerfile: services/identity-service/Dockerfile
+  environment: &identity-env
+    DU_SERVICE_NAME: identity-service
+    DU_ENVIRONMENT: local
+    DU_DATABASE_URL: postgresql+asyncpg://identity_app:${IDENTITY_APP_PASSWORD:?run make dev-env}@postgres:5432/identity
+    DU_LOOKUP_PEPPER: ${IDENTITY_LOOKUP_PEPPER:?run make dev-env}
+    DU_API_KEY_PEPPER: ${IDENTITY_API_KEY_PEPPER:?run make dev-env}
+    DU_FIELD_KEY: ${IDENTITY_FIELD_KEY:?run make dev-env}
+    DU_EDGE_SERVICE_TOKEN: ${EDGE_SERVICE_TOKEN:?run make dev-env}
+    DU_DASHBOARD_ORIGIN: https://dashboard.localhost
+    DU_WEBAUTHN_RP_ID: dashboard.localhost
+    DU_SMTP_HOST: mailpit
+    DU_SMTP_PORT: "1025"
+    DU_NATS_URL: nats://nats:4222
+
+x-edge: &edge
+  <<: *hardened
+  profiles: [m1]
+  image: directupi/edge-gateway:local
+  build:
+    context: .
+    dockerfile: services/edge-gateway/Dockerfile
+  environment:
+    DU_SERVICE_NAME: edge-gateway
+    DU_ENVIRONMENT: local
+    DU_UPSTREAMS: '{"identity-service": "http://identity-api:8000"}'
+    DU_EDGE_SERVICE_TOKEN: ${EDGE_SERVICE_TOKEN:?run make dev-env}
+    DU_REDIS_URL: redis://:${REDIS_PASSWORD:?run make dev-env}@redis:6379/0
+    DU_NATS_URL: nats://nats:4222
+
 services:
   postgres:
     image: postgres:16.6-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make dev-env}
-      HELLO_OWNER_PASSWORD: ${HELLO_OWNER_PASSWORD:?run make dev-env}
-      HELLO_APP_PASSWORD: ${HELLO_APP_PASSWORD:?run make dev-env}
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./deploy/local/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 2s
       retries: 30
+
+  # Idempotent: creates/updates every service database and role on each `up` (deploy/local/postgres/init.sql).
+  postgres-init:
+    image: postgres:16.6-alpine
+    command:
+      - sh
+      - -c
+      - >-
+        exec psql -v ON_ERROR_STOP=1 -h postgres -U postgres -d postgres -f /init/init.sql
+        -v hello_owner_pw="$$HELLO_OWNER_PASSWORD" -v hello_app_pw="$$HELLO_APP_PASSWORD"
+        -v identity_owner_pw="$$IDENTITY_OWNER_PASSWORD" -v identity_app_pw="$$IDENTITY_APP_PASSWORD"
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run make dev-env}
+      HELLO_OWNER_PASSWORD: ${HELLO_OWNER_PASSWORD:?run make dev-env}
+      HELLO_APP_PASSWORD: ${HELLO_APP_PASSWORD:?run make dev-env}
+      IDENTITY_OWNER_PASSWORD: ${IDENTITY_OWNER_PASSWORD:?run make dev-env}
+      IDENTITY_APP_PASSWORD: ${IDENTITY_APP_PASSWORD:?run make dev-env}
+    volumes: ["./deploy/local/postgres:/init:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
 
   nats:
     image: nats:2.10.24-alpine
@@ -100,7 +158,7 @@ services:
       <<: *hello-env
       DU_DATABASE_URL: postgresql+asyncpg://hello_owner:${HELLO_OWNER_PASSWORD:?run make dev-env}@postgres:5432/hello
     depends_on:
-      postgres: {condition: service_healthy}
+      postgres-init: {condition: service_completed_successfully}
 
   hello-api:
     <<: *hello
@@ -125,6 +183,52 @@ services:
     depends_on:
       hello-migrate: {condition: service_completed_successfully}
       nats: {condition: service_healthy}
+
+  # --- M1 exit check (profile m1): identity-service + edge-gateway, see `make m1-exit` ---
+  identity-migrate:
+    <<: *identity
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *identity-env
+      DU_DATABASE_URL: postgresql+asyncpg://identity_owner:${IDENTITY_OWNER_PASSWORD:?run make dev-env}@postgres:5432/identity
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+
+  identity-api:
+    <<: *identity
+    ports: ["127.0.0.1:8002:8000"]
+    depends_on:
+      identity-migrate: {condition: service_completed_successfully}
+      mailpit: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 2s
+      retries: 30
+
+  identity-relay:
+    <<: *identity
+    command: ["python", "-m", "app.workers.relay"]
+    depends_on:
+      identity-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+
+  edge-api:
+    <<: *edge
+    ports: ["127.0.0.1:8003:8000"]
+    depends_on:
+      identity-api: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 2s
+      retries: 30
+
+  edge-revocations:
+    <<: *edge
+    command: ["python", "-m", "app.workers.revocations"]
+    depends_on:
+      nats: {condition: service_healthy}
+      redis: {condition: service_healthy}
 
 volumes:
   pgdata:

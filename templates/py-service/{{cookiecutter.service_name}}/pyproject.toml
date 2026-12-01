@@ -52,5 +52,7 @@ filterwarnings = ["ignore::DeprecationWarning:fastapi.testclient"]
 
 [tool.coverage.run]
 branch = true
+# SQLAlchemy's asyncio layer runs code in greenlets; without this, coverage misses those lines.
+concurrency = ["greenlet", "thread"]
 source = ["app"]
 omit = ["app/workers/*"]

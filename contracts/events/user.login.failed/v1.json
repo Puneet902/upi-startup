@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/user.login.failed/v1.json",
+  "title": "user.login.failed",
+  "description": "A password check failed. user_id is null when the email is unknown; locked is true on the failure that locked the account.",
+  "type": "object",
+  "required": [
+    "user_id",
+    "locked"
+  ],
+  "properties": {
+    "user_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^usr_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "locked": {
+      "type": "boolean"
+    }
+  }
+}

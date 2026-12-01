@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/user.created/v1.json",
+  "title": "user.created",
+  "description": "A person signed up; merchant-service creates the merchant shell (identity spec \u00a74).",
+  "type": "object",
+  "required": [
+    "user_id",
+    "merchant_id",
+    "role"
+  ],
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "pattern": "^usr_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "merchant_id": {
+      "type": "string",
+      "pattern": "^mer_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "admin",
+        "developer",
+        "finance",
+        "viewer"
+      ]
+    }
+  }
+}

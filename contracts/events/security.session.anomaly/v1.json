@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/security.session.anomaly/v1.json",
+  "title": "security.session.anomaly",
+  "description": "A session was revoked because it was used suspiciously.",
+  "type": "object",
+  "required": [
+    "user_id",
+    "reason"
+  ],
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "pattern": "^usr_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "browser_changed"
+      ]
+    }
+  }
+}

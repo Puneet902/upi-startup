@@ -1,0 +1,18 @@
+# Public routing table (edge-gateway spec §2.9). Reviewed in PRs; anything not listed is 404.
+#
+#   method / path    public route; {name} segments match one path segment of [A-Za-z0-9_-]
+#   upstream         service name (base URL from DU_UPSTREAMS); also the internal JWT audience
+#   upstream_path    path on the upstream; {name} is substituted
+#   auth             secret | secret_or_publishable
+#   scopes           every scope the key must carry
+#   fields           allowed top-level JSON body fields (omit for no body)
+#   rate_limit       optional per-key requests/second for this route (overrides the default)
+#   timeout          seconds (default 2)
+routes:
+  # M1 exit check: a protected echo of the verified caller.
+  - method: GET
+    path: /v1/whoami
+    upstream: identity-service
+    upstream_path: /internal/whoami
+    auth: secret_or_publishable
+    scopes: []

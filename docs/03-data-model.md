@@ -86,10 +86,15 @@ CREATE TABLE utr_claims (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, utr TEXT N
 ```
 
 ## 5. identity_db (summary)
-`accounts`, `users(email_hash, email_encrypted, password_hash, status)`, `memberships(user_id, merchant_id, role)`,
-`webauthn_credentials`, `totp_secrets(encrypted)`, `recovery_codes(hash)`, `sessions(token_hash, user_id, expires_at,
-last_seen_at, ua_family, ip_hash)`, `api_keys(id, merchant_id, livemode, kind sk|pk, secret_hmac, scopes, ip_allowlist,
-status, expires_at, last_used_at)`, `jwks_keys`, `login_attempts`.
+`accounts(id = mer_, name, status)`, `users(email_hash, email_encrypted, password_hash, status, email_verified_at)`,
+`memberships(merchant_id, user_id, role)`, `invites(email_hash, email_encrypted, role, token_hash, expires_at)`,
+`email_tokens(token_hash, purpose, expires_at, used_at)`, `webauthn_credentials(id, public_key, sign_count)`,
+`totp_secrets(secret_encrypted, last_used_step)`, `recovery_codes(code_hash, used_at)`,
+`login_challenges(token_hash, attempts, expires_at)`, `sessions(token_hash, user_id, merchant_id, livemode, mfa_at,
+ua_family, ip_hash, expires_at, last_seen_at, revoked_at)`, `api_keys(id, merchant_id, livemode, kind sk|pk, secret_hmac,
+scopes, ip_allowlist, status, expires_at, rolled_to, last_used_at)`, `jwks_keys(kid, private_key_encrypted, public_jwk,
+retired_at)`, `login_attempts(email_hash, ip_hash, success, at)`. Full DDL: `services/identity-service/migrations/`;
+RLS rules: identity spec §3a. Runtime roles need `USAGE, SELECT` on sequences as well as table grants.
 
 ## 6. Other services (summary)
 - merchant_db: `merchants`, `payees(vpa_encrypted, vpa_hash, name, status, verified_at, active_from)`, `connections`,

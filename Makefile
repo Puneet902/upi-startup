@@ -177,10 +177,15 @@ e2e: ## End-to-end tests against the running compose stack (test mode only)
 	cd tests/e2e && $(UV) sync --frozen && $(UV) run pytest
 
 .PHONY: m0-exit
-m0-exit: hello ## M0 exit check: hello-service in compose, write -> outbox -> NATS -> inbox, RLS on
+m0-exit: hello dev-env ## M0 exit check: hello-service in compose, write -> outbox -> NATS -> inbox, RLS on
 	@[ -f .env ] || { echo "No .env: run make dev-env first"; exit 2; }
 	$(COMPOSE) --profile m0 up -d --build --wait
 	cd tests/e2e && $(UV) sync --frozen && $(UV) run pytest test_m0_exit.py
+
+.PHONY: m1-exit
+m1-exit: dev-env ## M1 exit check: test key through edge-gateway; revoked key refused within 1 s
+	$(COMPOSE) --profile m1 up -d --build --wait
+	cd tests/e2e && $(UV) sync --frozen && $(UV) run pytest -s test_m1_exit.py
 
 .PHONY: migrate
 migrate: _require-service ## Apply Alembic migrations for one SERVICE (local stack only)

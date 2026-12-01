@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/security.two_factor.changed/v1.json",
+  "title": "security.two_factor.changed",
+  "description": "A user's second factors changed.",
+  "type": "object",
+  "required": [
+    "user_id",
+    "change"
+  ],
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "pattern": "^usr_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "change": {
+      "type": "string",
+      "enum": [
+        "totp_enabled",
+        "totp_removed",
+        "passkey_added",
+        "passkey_removed",
+        "recovery_codes_regenerated"
+      ]
+    }
+  }
+}

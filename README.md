@@ -47,7 +47,8 @@ is written, so that Claude Code (or any engineer) can build the system one modul
   M0.2 (`libs/py-common`: settings, logging + redaction, errors, clock, IDs, money), M0.3 (`libs/py-common`: DB
   session + RLS, outbox + relay, inbox, idempotency). M0.4 (`libs/py-common`: internal JWT, route policies, health/metrics, request IDs, OTel). M0.5 (`contracts/`: event envelope schema, OpenAPI skeleton,
   `make contracts` validation + N−1 compatibility). M0.6 (`templates/py-service`, docker compose, `make new-service`, `make m0-exit`). M0.7 (`make check-all` CI: Semgrep project rules, gitleaks, Trivy, SBOMs). **M0 complete**:
-  `make m0-exit` and `make check-all` pass. Next: M1 (identity + edge).
+  `make m0-exit` and `make check-all` pass. **M1 complete** (identity-service, edge-gateway):
+  `make m1-exit` passes (revoked key refused in ~0.4 s). Next: M2 (merchant, orders, test mode).
 
 ## Local setup
 
@@ -59,6 +60,7 @@ make dev-env                         # local-only .env and .dev/ secrets (random
 make up                              # Postgres, NATS, Redis, Jaeger (:16686), Prometheus (:9090), Grafana (:3000)
 make new-service NAME=order-service  # scaffold a service from templates/py-service
 make m0-exit                         # build + run the generated hello-service and its end-to-end check
+make m1-exit                         # identity + edge in compose: test key through edge, revocation < 1 s
 make help                            # everything else
 ```
 - Launch gates (must pass before live money, see [`docs/15-compliance.md`](docs/15-compliance.md)):

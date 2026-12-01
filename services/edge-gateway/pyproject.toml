@@ -1,0 +1,57 @@
+[project]
+name = "edge-gateway"
+version = "0.1.0"
+description = "Public API entry: API-key auth, rate limits, idempotency, validation, routing (docs/02-services/edge-gateway.md)"
+requires-python = ">=3.12,<3.13"
+# directupi-common = shared building blocks; uvicorn = ASGI server; httpx = upstream and identity calls;
+# redis = introspection cache, rate limits, idempotency (spec §2); pyyaml = the reviewed routing table.
+dependencies = [
+    "directupi-common",
+    "httpx==0.29.0",
+    "pyyaml==6.0.4",
+    "redis==8.2.0",
+    "uvicorn==0.42.0",
+]
+
+[tool.uv.sources]
+directupi-common = { path = "../../libs/py-common", editable = true }
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+  "pytest==9.0.3",
+  "pytest-cov==6.0.0",
+  "pytest-asyncio==1.5.0",
+  "hypothesis==6.123.2",
+  "mypy==1.13.0",
+  "ruff==0.8.4",
+  "bandit==1.8.0",
+  "pip-audit==2.7.3",
+  "fakeredis==2.41.0",
+  "types-pyyaml==6.0.12.20261122",
+]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+plugins = ["pydantic.mypy"]
+files = ["app", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --strict-markers"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+markers = ["integration: needs real Postgres/Redis/NATS"]
+filterwarnings = ["ignore::DeprecationWarning:fastapi.testclient"]
+
+[tool.coverage.run]
+branch = true
+concurrency = ["greenlet", "thread"]
+source = ["app"]
+omit = ["app/workers/*"]

@@ -11,6 +11,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable, Mapping
+from datetime import timedelta
 from typing import Any, Protocol
 
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -29,7 +30,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from directupi_common.auth import AuthError, InternalClaims, InternalJwtVerifier
+from directupi_common.auth import AuthError, InternalClaims, InternalJwtVerifier, Role
 from directupi_common.errors import ApiError, internal_error
 from directupi_common.ids import RandomIdGenerator, is_valid_id
 from directupi_common.logging import bind_log_context, log_context
@@ -53,9 +54,16 @@ SECURITY_HEADERS = {
 # --- policies ---
 
 
-def _mark[F: Callable[..., Any]](dependency: F, name: str) -> F:
+def mark_policy[F: Callable[..., Any]](dependency: F, name: str) -> F:
+    """Tag a FastAPI dependency as an auth policy, so `assert_routes_have_policy` can see it.
+    Services that authenticate differently (identity-service session cookies) use this for their
+    own policies."""
     setattr(dependency, POLICY_ATTR, name)
     return dependency
+
+
+_mark = mark_policy
+STEP_UP_WINDOW = timedelta(minutes=10)
 
 
 def public() -> Callable[[], Awaitable[None]]:
@@ -111,6 +119,35 @@ def require_scopes(*scopes: str) -> Callable[[Request], Awaitable[InternalClaims
         return claims
 
     return _mark(dependency, "scopes:" + ",".join(sorted(needed)))
+
+
+def require_role(
+    *roles: Role, recent_2fa: bool = False
+) -> Callable[[Request], Awaitable[InternalClaims]]:
+    """A dashboard user (internal JWT with actor_type "user") holding one of `roles`. With
+    `recent_2fa`, the user must also have completed 2FA within the last 10 minutes (step-up,
+    identity spec §3)."""
+    allowed = frozenset(roles)
+
+    async def dependency(request: Request) -> InternalClaims:
+        claims = _authenticate(request)
+        if claims.actor_type != "user" or claims.role not in allowed:
+            raise ApiError("insufficient_scope")
+        if recent_2fa:
+            verifier: InternalJwtVerifier = request.app.state.internal_jwt_verifier
+            now = int(verifier.clock.now().timestamp())
+            if claims.mfa_at is None or now - claims.mfa_at > STEP_UP_WINDOW.total_seconds():
+                raise ApiError("step_up_required")
+        request.state.principal = claims
+        return claims
+
+    suffix = "+recent_2fa" if recent_2fa else ""
+    return mark_policy(dependency, "roles:" + ",".join(sorted(allowed)) + suffix)
+
+
+def require_recent_2fa(*roles: Role) -> Callable[[Request], Awaitable[InternalClaims]]:
+    """Shorthand for `require_role(*roles, recent_2fa=True)` (docs/06 §3.2)."""
+    return require_role(*roles, recent_2fa=True)
 
 
 def _policies(dependant: Dependant) -> list[str]:
@@ -209,7 +246,9 @@ def _request_id(request: Request) -> str:
 async def _api_error(request: Request, exc: Exception) -> Response:
     if not isinstance(exc, ApiError):
         raise TypeError("handler registered for ApiError only")
-    return JSONResponse(exc.to_body(_request_id(request)), status_code=exc.http_status)
+    return JSONResponse(
+        exc.to_body(_request_id(request)), status_code=exc.http_status, headers=exc.headers or None
+    )
 
 
 async def _validation_error(request: Request, exc: Exception) -> Response:

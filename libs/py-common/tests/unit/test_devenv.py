@@ -63,3 +63,11 @@ def test_ddl_rejects_unsafe_values() -> None:
     assert "du_x" in str(_ddl('DROP ROLE "{r}"', r="du_x"))
     with pytest.raises(ValueError, match="unsafe"):
         _ddl('DROP ROLE "{r}"', r='x"; DROP TABLE t; --')
+
+
+def test_existing_env_gets_new_variables_appended(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text("POSTGRES_PASSWORD=keep-me\n", "utf-8")
+    assert main(["--root", str(tmp_path)]) == 0
+    env = _env(tmp_path)
+    assert env["POSTGRES_PASSWORD"] == "keep-me"
+    assert set(PASSWORDS) <= set(env)

@@ -17,6 +17,8 @@ from directupi_common.web import (
     create_app,
     nats_ready_check,
     public,
+    require_recent_2fa,
+    require_role,
     require_scopes,
     route_policies,
 )
@@ -296,3 +298,69 @@ async def test_nats_ready_check() -> None:
     await nats_ready_check(_FakeNats(connected=True))()
     with pytest.raises(ConnectionError):
         await nats_ready_check(_FakeNats(connected=False))()
+
+
+class TestRolePolicies:
+    def _app(self) -> FastAPI:
+        app = _app()
+        router = APIRouter()
+
+        @router.get("/team", dependencies=[Depends(require_role("owner", "admin"))])
+        async def team() -> dict[str, bool]:
+            return {"ok": True}
+
+        @router.post(
+            "/keys", dependencies=[Depends(require_recent_2fa("owner", "admin", "developer"))]
+        )
+        async def keys() -> dict[str, bool]:
+            return {"ok": True}
+
+        app.include_router(router)
+        return app
+
+    def _user(
+        self, role: str | None, mfa_age: int | None = 0, actor: str = "user"
+    ) -> dict[str, str]:
+        now = int(CLOCK.now().timestamp())
+        token = SIGNER.mint(
+            sub="usr_x",
+            merchant_id=MER,
+            livemode=False,
+            actor_type=actor,  # type: ignore[arg-type]
+            scopes=[],
+            audience="order-service",
+            role=role,  # type: ignore[arg-type]
+            mfa_at=None if mfa_age is None else now - mfa_age,
+        )
+        return {"Authorization": f"Bearer {token}"}
+
+    @pytest.mark.parametrize(
+        ("role", "status"),
+        [
+            ("owner", 200),
+            ("admin", 200),
+            ("developer", 403),
+            ("finance", 403),
+            ("viewer", 403),
+            (None, 403),
+        ],
+    )
+    def test_role_matrix(self, role: str | None, status: int) -> None:
+        client = TestClient(self._app())
+        assert client.get("/team", headers=self._user(role)).status_code == status
+
+    def test_api_key_actor_never_passes_role_policy(self) -> None:
+        client = TestClient(self._app())
+        assert client.get("/team", headers=self._user("owner", actor="api_key")).status_code == 403
+
+    @pytest.mark.parametrize(("age", "status"), [(0, 200), (599, 200), (601, 403), (None, 403)])
+    def test_step_up_window(self, age: int | None, status: int) -> None:
+        r = TestClient(self._app()).post("/keys", headers=self._user("developer", mfa_age=age))
+        assert r.status_code == status
+        if status == 403:
+            assert r.json()["error"]["code"] == "step_up_required"
+
+    def test_policies_are_visible(self) -> None:
+        policies = route_policies(self._app())
+        assert policies[("GET", "/team")] == ["roles:admin,owner"]
+        assert policies[("POST", "/keys")] == ["roles:admin,developer,owner+recent_2fa"]

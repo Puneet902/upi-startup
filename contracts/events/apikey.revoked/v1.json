@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/apikey.revoked/v1.json",
+  "title": "apikey.revoked",
+  "description": "A key stopped working now. edge-gateway purges its cache on this event.",
+  "type": "object",
+  "required": [
+    "key_id",
+    "reason"
+  ],
+  "properties": {
+    "key_id": {
+      "type": "string",
+      "pattern": "^key_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "revoked",
+        "rolled"
+      ]
+    }
+  }
+}

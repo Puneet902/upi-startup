@@ -43,8 +43,9 @@ STRIDE per service and per trust boundary (docs/01 §8). Every new endpoint, inp
 - Input: Pydantic strict models, `extra="forbid"`, length/format limits, normalisation before validation.
 - AuthN/AuthZ: centralised in `libs/py-common` (`require_scopes`, `require_role`, `require_recent_2fa`);
   every route declares its policy; a test enumerates all routes and fails if any route lacks a policy
-  (`directupi_common.web.assert_routes_have_policy`). Implemented so far: `public`, `cluster_internal`,
-  `require_scopes`; `require_role` and `require_recent_2fa` arrive with identity sessions (M1.2).
+  (`directupi_common.web.assert_routes_have_policy`). Implemented: `public`, `cluster_internal`, `require_scopes`,
+  `require_role`, `require_recent_2fa` (internal JWTs carry `role` and `mfa_at` for dashboard users), and
+  identity-service's session policy (`require_session(action, step_up)`).
 - Output: JSON only from APIs; HTML only from frontends with React escaping; security headers on all responses
   (`Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin`,
   `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`).

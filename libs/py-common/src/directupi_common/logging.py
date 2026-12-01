@@ -19,7 +19,8 @@ REDACTED = "[REDACTED]"
 
 # Order matters: secrets, then email (dotted domain) before VPA (bare handle), then phone.
 _PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\bdu_(test|live)_(sk|pk)_[A-Za-z0-9]+"), r"du_\1_\2_" + REDACTED),
+    # Key ids contain "_" (du_test_sk_key_01J…_<secret>), so the whole tail is redacted.
+    (re.compile(r"\bdu_(test|live)_(sk|pk)_[A-Za-z0-9_]+"), r"du_\1_\2_" + REDACTED),
     (re.compile(r"\bwhsec_[A-Za-z0-9+/=_\-]+"), "whsec_" + REDACTED),
     (re.compile(r"\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]*"), "[JWT]"),
     (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=\-]+"), r"\1 " + REDACTED),

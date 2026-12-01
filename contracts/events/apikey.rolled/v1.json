@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/apikey.rolled/v1.json",
+  "title": "apikey.rolled",
+  "description": "A key was replaced; the old key works until old_key_valid_until.",
+  "type": "object",
+  "required": [
+    "key_id",
+    "new_key_id",
+    "old_key_valid_until"
+  ],
+  "properties": {
+    "key_id": {
+      "type": "string",
+      "pattern": "^key_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "new_key_id": {
+      "type": "string",
+      "pattern": "^key_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "old_key_valid_until": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

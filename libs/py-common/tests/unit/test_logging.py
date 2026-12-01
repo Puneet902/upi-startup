@@ -17,6 +17,18 @@ SENSITIVE = {
     "phone2": "98765 43210",
     "sk": "du_live_sk_4f8Kq2Zp9Lx7Vw3Nm1Rt",
     "pk": "du_test_pk_9Zx8Cv7Bn6Mm5Ll4Kk3J",
+    # Real format: du_{mode}_{kind}_{key_id}_{secret}; key_id itself contains an underscore.
+    # Assembled at runtime so secret scanners don't flag a key-shaped literal in source.
+    "full_key": "_".join(
+        [
+            "du",
+            "test",
+            "sk",
+            "key",
+            "01JDQ8Z3V2X4M5N6P7Q8R9S0T1",
+            "4f8Kq2Zp9Lx7Vw3Nm1Rt5Yb8Cd2Ef6Gh0Jk3Lm7Np9",
+        ]
+    ),
     "whsec": "whsec_Q2l2aWxpemVkU2VjcmV0VmFsdWUxMjM0",
     # Assembled at runtime so secret scanners do not flag a JWT-shaped literal in source.
     "jwt": ".".join(["eyJhbGciOiJFZERTQSJ9", "eyJzdWIiOiJtZXJfMSJ9", "c2lnbmF0dXJlLXZhbHVl"]),
@@ -42,6 +54,11 @@ class TestRedactText:
 
     def test_key_keeps_mode_and_kind(self) -> None:
         assert redact(SENSITIVE["sk"]) == "du_live_sk_[REDACTED]"
+
+    def test_full_key_format_fully_redacted(self) -> None:
+        out = redact(f"bad key {SENSITIVE['full_key']} rejected")
+        assert out == "bad key du_test_sk_[REDACTED] rejected"
+        assert "01JDQ8Z3" not in out and "4f8Kq2Zp" not in out
 
     @pytest.mark.parametrize(
         "text",
@@ -86,7 +103,7 @@ class TestRedactValue:
         assert out["headers"]["Authorization"] == "[REDACTED]"
         assert out["headers"]["Cookie"] == "[REDACTED]"
         assert out["headers"]["X-Request-Id"] == "req_1"
-        assert out["password"] == "[REDACTED]"  # noqa: S105
+        assert out["password"] == "[REDACTED]"
         assert out["list"] == ["[PHONE]", 7, None, True]
         assert out["shipping_pin"] == "500081"
 

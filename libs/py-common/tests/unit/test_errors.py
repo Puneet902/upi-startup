@@ -77,3 +77,9 @@ def test_internal_error_never_leaks_exception_text() -> None:
 def test_message_is_redacted() -> None:
     err = ApiError("invalid_api_key", "Key du_live_sk_abc123DEF456 is invalid")
     assert "abc123DEF456" not in json.dumps(err.to_body("req_x"))
+
+
+def test_headers_carried() -> None:
+    err = ApiError("rate_limited", headers={"Retry-After": "5"})
+    assert err.headers == {"Retry-After": "5"}
+    assert ApiError("rate_limited").headers == {}

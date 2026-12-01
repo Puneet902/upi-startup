@@ -24,6 +24,12 @@ PASSWORDS = (
     "HELLO_APP_PASSWORD",
     "REDIS_PASSWORD",
     "GRAFANA_ADMIN_PASSWORD",
+    "IDENTITY_OWNER_PASSWORD",
+    "IDENTITY_APP_PASSWORD",
+    "IDENTITY_LOOKUP_PEPPER",
+    "IDENTITY_API_KEY_PEPPER",
+    "IDENTITY_FIELD_KEY",
+    "EDGE_SERVICE_TOKEN",
 )
 
 
@@ -35,7 +41,14 @@ def main(argv: list[str]) -> int:
     root: Path = args.root
     env_file, dev_dir = root / ".env", root / ".dev"
     if env_file.exists() and not args.force:
-        sys.stdout.write(".env already exists; keeping it (use --force to regenerate)\n")
+        existing = env_file.read_text("utf-8")
+        missing = [n for n in PASSWORDS if f"\n{n}=" not in "\n" + existing]
+        if missing:  # a new service added variables: append them, keep everything else as it is
+            extra = "".join(f"{n}={secrets.token_urlsafe(24)}\n" for n in missing)
+            env_file.write_text(existing.rstrip("\n") + "\n" + extra, encoding="utf-8")
+            sys.stdout.write(f"added {len(missing)} new variable(s) to .env\n")
+        else:
+            sys.stdout.write(".env already exists; keeping it (use --force to regenerate)\n")
         return 0
 
     dev_dir.mkdir(exist_ok=True)

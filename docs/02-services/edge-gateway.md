@@ -23,6 +23,25 @@ errors consistently. Holds no business data.
    non-breaking behaviour pinning.
 9. **Routing table** declared in config, reviewed in PRs; unknown routes → 404.
 
+## 2a. Implementation notes (M1)
+- **Routing table**: `services/edge-gateway/app/routes.yaml` (method, path, upstream, upstream path, `secret` or
+  `secret_or_publishable`, scopes, allowed body fields, optional per-route rate limit, timeout). M1 ships one route,
+  `GET /v1/whoami` → identity-service `/internal/whoami`, used by the exit check; M2 adds the order routes.
+- **Introspection cache**: Redis hash `edge:{test|live}:intro:{key_id}`, one field per `sha256(raw key):audience`,
+  TTL 60 s (capped at the end of a roll grace period). `apikey.revoked` (via the `edge-revocations` worker on the
+  SECURITY stream) deletes the hash; the raw key is never stored. identity-service mints the internal JWT for the
+  route's upstream in the same introspection call.
+- **Forwarded headers** are an allowlist (`content-type`, `accept`, `idempotency-key`, `directupi-version`,
+  `user-agent`); `authorization`, `x-request-id`, `x-merchant-id` and `x-livemode` are set by the edge from the key.
+  Responses pass only `content-type` and `retry-after` plus `X-RateLimit-*`.
+- **Errors added**: `request_too_large` (413), `secret_key_not_allowed_in_browser` (403, secret key with an
+  `Origin` header), `idempotency_request_in_progress` (409, duplicate while the first request is in flight).
+  `insufficient_scope` (403) is returned when a key's scopes don't cover the route.
+- **Client IP** for allowlists and per-IP limits comes from `X-Forwarded-For` counted from the right by
+  `DU_TRUSTED_PROXY_HOPS` (0 = the TCP peer), so a client can't spoof it by prepending entries.
+- Rate limits use a two-bucket sliding window (`INCR` + weighted previous bucket); Redis errors fall back to
+  per-pod limits at 50 %.
+
 ## 3. Failure modes
 identity-service down → serve cached introspection (≤ 60 s old) for existing keys; new/unknown keys → 503.
 Redis down → in-memory per-pod rate limiting at 50% of normal limits; idempotency falls through to service DB.
