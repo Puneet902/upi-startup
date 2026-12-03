@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/match.confirmed/v1.json",
+  "title": "match.confirmed",
+  "description": "Matching decided a credit pays an order (auto, or a reviewed decision).",
+  "type": "object",
+  "required": [
+    "match_id",
+    "order_id",
+    "credit_id",
+    "utr",
+    "amount_paise",
+    "trust_tier",
+    "method",
+    "payer_vpa_masked",
+    "decided_by"
+  ],
+  "properties": {
+    "match_id": {
+      "type": "string",
+      "pattern": "^mat_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "order_id": {
+      "type": "string",
+      "pattern": "^ord_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "credit_id": {
+      "type": "string",
+      "pattern": "^crd_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "utr": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{6,35}$"
+    },
+    "amount_paise": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "trust_tier": {
+      "type": "string",
+      "enum": [
+        "bank_verified",
+        "provider_verified",
+        "device_observed",
+        "simulated"
+      ]
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "reference",
+        "unique_amount",
+        "manual"
+      ]
+    },
+    "payer_vpa_masked": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "decided_by": {
+      "type": "string"
+    }
+  }
+}

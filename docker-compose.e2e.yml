@@ -1,0 +1,27 @@
+# Test-only timing overrides for `make m2-exit` (never used outside the local e2e stack).
+# Production-like defaults live in services/verification-service/app/settings.py; only the
+# simulator's lookup offsets and outage length are shortened so the whole suite fits in minutes.
+# No security control changes: signatures, trust tiers and the lookup grace are untouched.
+x-e2e-timing: &e2e-timing
+  DU_LOOKUP_SCHEDULE_SECONDS: "[5, 15, 40]"
+  DU_ADAPTER_DOWN_SECONDS: "30"
+
+services:
+  verification-api:
+    environment: *e2e-timing
+  verification-worker:
+    environment: *e2e-timing
+  # The e2e run gets its own state so it never depends on (or changes) day-to-day local data.
+  postgres:
+    volumes: [pgdata-e2e:/var/lib/postgresql/data]
+  nats:
+    volumes:
+      - ./deploy/local/nats.conf:/etc/nats/nats.conf:ro
+      - natsdata-e2e:/data
+  redis:
+    volumes: [redisdata-e2e:/data]
+
+volumes:
+  pgdata-e2e:
+  natsdata-e2e:
+  redisdata-e2e:

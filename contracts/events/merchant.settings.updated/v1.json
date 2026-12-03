@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/merchant.settings.updated/v1.json",
+  "title": "merchant.settings.updated",
+  "description": "The merchant's settings for this mode; full snapshot.",
+  "type": "object",
+  "required": [
+    "auto_confirm_cap_paise",
+    "device_cap_paise",
+    "order_expiry_seconds",
+    "max_order_paise",
+    "matching_mode",
+    "allowed_domains",
+    "version"
+  ],
+  "properties": {
+    "auto_confirm_cap_paise": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "device_cap_paise": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "order_expiry_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_order_paise": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "matching_mode": {
+      "type": "string",
+      "enum": [
+        "reference",
+        "unique_amount"
+      ]
+    },
+    "allowed_domains": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 20
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

@@ -24,8 +24,8 @@ errors consistently. Holds no business data.
 9. **Routing table** declared in config, reviewed in PRs; unknown routes → 404.
 
 ## 2a. Implementation notes (M1)
-- **Routing table**: `services/edge-gateway/app/routes.yaml` (method, path, upstream, upstream path, `secret` or
-  `secret_or_publishable`, scopes, allowed body fields, optional per-route rate limit, timeout). M1 ships one route,
+- **Routing table**: `services/edge-gateway/app/routes.yaml` (method, path, upstream, upstream path, `secret`,
+  `secret_or_publishable` or `public`, scopes, allowed body fields, optional per-route rate limit, timeout). M1 ships one route,
   `GET /v1/whoami` → identity-service `/internal/whoami`, used by the exit check; M2 adds the order routes.
 - **Introspection cache**: Redis hash `edge:{test|live}:intro:{key_id}`, one field per `sha256(raw key):audience`,
   TTL 60 s (capped at the end of a roll grace period). `apikey.revoked` (via the `edge-revocations` worker on the
@@ -41,6 +41,11 @@ errors consistently. Holds no business data.
   `DU_TRUSTED_PROXY_HOPS` (0 = the TCP peer), so a client can't spoof it by prepending entries.
 - Rate limits use a two-bucket sliding window (`INCR` + weighted previous bucket); Redis errors fall back to
   per-pod limits at 50 %.
+
+## 2b. Threat notes: public routes
+Public routes are unauthenticated input. They are bounded by per-IP limits, the body field allowlist, JSON-only and
+the 32 KB cap, and expose nothing without the token. Token entropy (>= 256 bits) and per-token abuse limits are
+order-service's job; the edge cannot compensate for guessable tokens.
 
 ## 3. Failure modes
 identity-service down → serve cached introspection (≤ 60 s old) for existing keys; new/unknown keys → 503.

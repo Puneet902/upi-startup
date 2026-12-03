@@ -21,7 +21,7 @@ from directupi_common.otel import instrument_app, setup_tracing
 from directupi_common.settings import load_settings
 from directupi_common.web import create_app, mark_policy
 
-PUBLIC_METHODS = ["GET", "POST", "PATCH", "DELETE"]
+PUBLIC_METHODS = ["GET", "POST", "PATCH", "DELETE", "OPTIONS"]
 
 
 def routing_table() -> Callable[[], Awaitable[None]]:
@@ -64,6 +64,7 @@ def build_app(
         idempotency=Idempotency(store),
         http=httpx.AsyncClient(transport=transport, follow_redirects=False),
         trusted_proxy_hops=cfg.trusted_proxy_hops,
+        checkout_origins=frozenset(cfg.checkout_origins),
     )
 
     @asynccontextmanager

@@ -23,6 +23,46 @@ ALTER ROLE identity_app PASSWORD :'identity_app_pw';
 SELECT 'CREATE DATABASE identity OWNER identity_owner'
   WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'identity') \gexec
 
+-- merchant-service (M2)
+SELECT 'CREATE ROLE merchant_owner LOGIN NOSUPERUSER'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'merchant_owner') \gexec
+SELECT 'CREATE ROLE merchant_app LOGIN NOSUPERUSER NOBYPASSRLS'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'merchant_app') \gexec
+ALTER ROLE merchant_owner PASSWORD :'merchant_owner_pw';
+ALTER ROLE merchant_app PASSWORD :'merchant_app_pw';
+SELECT 'CREATE DATABASE merchant OWNER merchant_owner'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'merchant') \gexec
+
+-- order-service (M2); database `orders`, roles order_*
+SELECT 'CREATE ROLE order_owner LOGIN NOSUPERUSER'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'order_owner') \gexec
+SELECT 'CREATE ROLE order_app LOGIN NOSUPERUSER NOBYPASSRLS'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'order_app') \gexec
+ALTER ROLE order_owner PASSWORD :'order_owner_pw';
+ALTER ROLE order_app PASSWORD :'order_app_pw';
+SELECT 'CREATE DATABASE orders OWNER order_owner'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'orders') \gexec
+
+-- verification-service (M2)
+SELECT 'CREATE ROLE verification_owner LOGIN NOSUPERUSER'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'verification_owner') \gexec
+SELECT 'CREATE ROLE verification_app LOGIN NOSUPERUSER NOBYPASSRLS'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'verification_app') \gexec
+ALTER ROLE verification_owner PASSWORD :'verification_owner_pw';
+ALTER ROLE verification_app PASSWORD :'verification_app_pw';
+SELECT 'CREATE DATABASE verification OWNER verification_owner'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'verification') \gexec
+
+-- matching-service (M2)
+SELECT 'CREATE ROLE matching_owner LOGIN NOSUPERUSER'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'matching_owner') \gexec
+SELECT 'CREATE ROLE matching_app LOGIN NOSUPERUSER NOBYPASSRLS'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'matching_app') \gexec
+ALTER ROLE matching_owner PASSWORD :'matching_owner_pw';
+ALTER ROLE matching_app PASSWORD :'matching_app_pw';
+SELECT 'CREATE DATABASE matching OWNER matching_owner'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'matching') \gexec
+
 \connect hello
 GRANT USAGE ON SCHEMA public TO hello_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE hello_owner IN SCHEMA public
@@ -36,3 +76,31 @@ ALTER DEFAULT PRIVILEGES FOR ROLE identity_owner IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO identity_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE identity_owner IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO identity_app;
+
+\connect merchant
+GRANT USAGE ON SCHEMA public TO merchant_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE merchant_owner IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO merchant_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE merchant_owner IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO merchant_app;
+
+\connect orders
+GRANT USAGE ON SCHEMA public TO order_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE order_owner IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO order_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE order_owner IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO order_app;
+
+\connect verification
+GRANT USAGE ON SCHEMA public TO verification_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE verification_owner IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO verification_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE verification_owner IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO verification_app;
+
+\connect matching
+GRANT USAGE ON SCHEMA public TO matching_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE matching_owner IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO matching_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE matching_owner IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO matching_app;

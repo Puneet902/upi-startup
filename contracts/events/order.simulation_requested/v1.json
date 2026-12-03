@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/order.simulation_requested/v1.json",
+  "title": "order.simulation_requested",
+  "description": "Test mode only: the checkout simulator buttons asked for a scenario.",
+  "type": "object",
+  "required": [
+    "order_id",
+    "scenario"
+  ],
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "pattern": "^ord_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "scenario": {
+      "type": "string",
+      "enum": [
+        "paid",
+        "paid_wrong_amount",
+        "paid_late",
+        "paid_twice",
+        "callback_lost",
+        "callback_forged",
+        "adapter_down",
+        "payee_mismatch"
+      ]
+    }
+  }
+}

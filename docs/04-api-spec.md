@@ -71,10 +71,10 @@ Signature: `DirectUPI-Signature: t=1733047200,v1=5257a8…` = HMAC-SHA256(secret
 | HTTP | type | example codes |
 |---|---|---|
 | 400 | invalid_request_error | `unknown_field`, `invalid_parameter`, `weak_password`, `invalid_token`, `amount_out_of_range`, `invalid_reference`, `return_url_not_allowed`, `invalid_idempotency_key` |
-| 401 | authentication_error | `missing_api_key`, `invalid_api_key`, `api_key_revoked`; dashboard: `invalid_credentials`, `invalid_second_factor`, `session_invalid` |
-| 403 | permission_error | `publishable_key_not_allowed`, `secret_key_not_allowed_in_browser`, `insufficient_scope`, `merchant_not_live`, `merchant_suspended`, `ip_not_allowed`; dashboard: `email_not_verified`, `csrf_failed`, `step_up_required` |
+| 401 | authentication_error | `missing_api_key`, `invalid_api_key`, `api_key_revoked`, `invalid_signature` (inbound adapter callbacks); dashboard: `invalid_credentials`, `invalid_second_factor`, `session_invalid` |
+| 403 | permission_error | `publishable_key_not_allowed`, `secret_key_not_allowed_in_browser`, `insufficient_scope`, `merchant_not_live`, `merchant_suspended`, `ip_not_allowed`, `test_mode_only`; dashboard: `email_not_verified`, `csrf_failed`, `step_up_required` |
 | 404 | not_found | `resource_missing` |
-| 409 | conflict_error | `reference_in_use`, `amount_slots_exhausted`, `order_not_cancellable`, `idempotency_request_in_progress`; dashboard: `already_member`, `last_owner` |
+| 409 | conflict_error | `reference_in_use`, `amount_slots_exhausted`, `order_not_cancellable`, `idempotency_request_in_progress`, `no_active_payee`, `payee_exists`, `payee_not_verified`, `payee_cooling_period`, `adapter_not_connected`, `case_not_open`, `maker_checker_same_user`; dashboard: `already_member`, `last_owner` |
 | 413 | invalid_request_error | `request_too_large` (body over 32 KB) |
 | 422 | idempotency_error | `idempotency_key_reused`, `idempotency_key_missing` |
 | 429 | rate_limit_error | `rate_limited` |

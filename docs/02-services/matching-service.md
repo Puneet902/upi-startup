@@ -64,3 +64,40 @@ reviews (page on any).
 Table-driven tests for every branch above; Hypothesis: for any interleaving of credits/orders, no UTR confirms
 two orders and no order gets two confirmations; concurrency test with 100 parallel credits; cap boundary tests
 (₹1,999.99 / ₹2,000.00 / ₹2,000.01).
+
+## 10. Implementation decisions (M2.4)
+- **Run.** One function (`app/repo/matching.py: run_matching`) serves every trigger. It runs under
+  `pg_advisory_xact_lock(hashtextextended(merchant_id || ':' || livemode, 0))` in the event's tenant
+  transaction, loads the credit, candidate orders (by `reference_tr`, else open orders payable for exactly the
+  credit amount), whether the UTR is already in `matches`, and the caps, then does exactly what `rules.decide`
+  returns. `matches` UNIQUE(order_id), UNIQUE(credit_id) and UNIQUE(merchant, livemode, utr) are the second
+  line: a violation opens a `duplicate_credit` case, never a second confirmation.
+- **Lookup grace** (`rules.lookup_deferred_until`): a bank/provider/simulated credit with `lookup_confirmed=false`
+  and no `payee_mismatch`/`conflict` (live simulated is never deferred) opens no case until it is confirmed or
+  10 minutes after `first_seen_at`; a `retry_credit` job (scheduler) is armed for that time, then `decide` runs
+  (`needs_approval`).
+- **Wait**: `decide` says wait (reference with no order yet) -> `retry_credit` at `first_seen_at + 10 min`; at
+  that time, whatever `decide` says, a still-waiting credit becomes `unmatched_credit` (never waits forever).
+  `order.created` / `order.awaiting` re-run undecided credits whose reference equals the order's `tr` (or, with
+  no reference, whose amount equals its payable amount).
+- **Credits projection**: flags only move false -> true; amount, UTR, reference or tier that differ from the
+  first event set `conflict` (stored values are never overwritten). A flag raised on an already matched credit
+  opens a `conflict` / `security_review` case for the matched order; the match stays (docs/05 §3).
+- **order.needs_attention** with reason `cancelled_but_paid` / `late_payment` and an existing match for that
+  order opens that case with the matched credit (and emits `match.review_required`). Without a match it is
+  ignored (it answers a case of our own).
+- **UTR claims** only record `found_credit` / `no_credit_yet` and re-run undecided credits with that UTR through
+  the normal rules (a claim never confirms; an unconfirmed credit stays deferred).
+- **Cases**: one unresolved case per (credit, reason) (partial unique index). Any case on a credit stops
+  automatic re-runs; only a human changes it.
+- **Resolve**: `confirm_to_order` takes the order from the case, or from the body only when the case names none
+  (a contradicting body order is 400). Amounts >= 5,000,000 paise need a second approver: the first call stores
+  the maker (`pending_checker`, no event); the checker must be another user (409 `maker_checker_same_user`) and
+  repeat the same decision and order (else 400). The match's `decided_by` and the event's `resolved_by` are the
+  maker; `checker_user_id` the checker. If the credit already has a match for the same order (order-service
+  refused it), the approval re-confirms that match and emits `paid` with its id; no second match is inserted.
+  `order_outcome` is accepted on `reject` only. `reject`/`mark_unrelated` emit the outcome only when the order
+  is in `needs_attention` in our projection; otherwise `none`.
+- **API**: `GET /attention` status filter is `open` (default, only `open`), `pending_checker`, `resolved` or
+  `all`; cursor pagination is `limit` + `starting_after` over case ids (newest first).
+- **Settings**: `internal_jwks_url` xor `internal_jwks`. Worker: `python -m app.workers.main`.

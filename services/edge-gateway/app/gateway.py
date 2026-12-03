@@ -25,7 +25,7 @@ from app.ratelimit import (
     Decision,
     RateLimiter,
 )
-from app.routing import Route, match
+from app.routing import PUBLIC_DEFAULT_PER_MINUTE, Route, match, public_methods
 from directupi_common.errors import ApiError
 from directupi_common.idempotency import request_fingerprint, validate_idempotency_key
 
@@ -52,6 +52,7 @@ class Gateway:
     idempotency: Idempotency
     http: httpx.AsyncClient
     trusted_proxy_hops: int = 0
+    checkout_origins: frozenset[str] = frozenset()
 
     def client_ip(self, request: Request) -> str:
         peer = request.client.host if request.client else "0.0.0.0"  # noqa: S104  # nosec B104 - not a bind
@@ -155,21 +156,23 @@ class Gateway:
         request: Request,
         route: Route,
         params: dict[str, str],
-        principal: Principal,
+        principal: Principal | None,
         body: bytes,
         request_id: str,
     ) -> Response:
-        headers = {
-            k: v for k in FORWARD_REQUEST_HEADERS if (v := request.headers.get(k)) is not None
-        }
-        headers.update(
-            {
-                "authorization": f"Bearer {principal.token}",
-                "x-request-id": request_id,
-                "x-merchant-id": principal.merchant_id,
-                "x-livemode": "true" if principal.livemode else "false",
-            }
-        )
+        names: tuple[str, ...] = FORWARD_REQUEST_HEADERS
+        if principal is None:  # public route: no merchant, so no idempotency key either
+            names = tuple(n for n in names if n != "idempotency-key")
+        headers = {k: v for k in names if (v := request.headers.get(k)) is not None}
+        headers["x-request-id"] = request_id
+        if principal is not None:
+            headers.update(
+                {
+                    "authorization": f"Bearer {principal.token}",
+                    "x-merchant-id": principal.merchant_id,
+                    "x-livemode": "true" if principal.livemode else "false",
+                }
+            )
         url = self.upstreams[route.upstream] + route.upstream_url_path(params)
         try:
             resp = await self.http.request(
@@ -191,13 +194,67 @@ class Gateway:
         }
         return Response(resp.content, status_code=resp.status_code, headers=out_headers)
 
+    def cors_headers(self, request: Request) -> dict[str, str]:
+        """CORS for public routes only: exact-match origin allowlist, never `*`, no credentials."""
+        origin = request.headers.get("origin")
+        if origin is not None and origin in self.checkout_origins:
+            return {"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
+        return {}
+
+    def preflight(self, request: Request) -> Response:
+        methods = public_methods(self.routes, request.url.path)
+        if not methods:
+            raise ApiError("resource_missing")
+        headers = self.cors_headers(request)
+        if headers:
+            headers.update(
+                {
+                    "Access-Control-Allow-Methods": ", ".join(methods),
+                    "Access-Control-Allow-Headers": "content-type",
+                    "Access-Control-Max-Age": "600",
+                }
+            )
+        return Response(status_code=204, headers=headers)
+
+    async def handle_public(
+        self, request: Request, route: Route, params: dict[str, str], request_id: str
+    ) -> Response:
+        # No Authorization header is read or forwarded; the upstream authorises by the path token.
+        ip = self.client_ip(request)
+        limit = route.rate_limit or PUBLIC_DEFAULT_PER_MINUTE
+        decision = await self.limiter.hit(
+            f"pub:{ip}:{route.method}:{route.path}", limit=limit, window=60
+        )
+        if not decision.allowed:
+            raise ApiError(
+                "rate_limited",
+                headers={**_limit_headers(decision), "Retry-After": str(decision.reset_after)},
+            )
+        body = await self.read_body(request, route)
+        response = await self.forward(request, route, params, None, body, request_id)
+        response.headers.update(_limit_headers(decision))
+        return response
+
     async def handle(self, request: Request) -> Response:
         request_id = str(getattr(request.state, "request_id", ""))
+        if request.method == "OPTIONS":
+            return self.preflight(request)
         found = match(self.routes, request.method, request.url.path)
         if found is None:
             raise ApiError("resource_missing")
         route, params = found
         version = request.headers.get("directupi-version")
+        if route.auth == "public":
+            cors = {"Vary": "Origin", **self.cors_headers(request)}
+            try:
+                if version is not None and not _VERSION.fullmatch(version):
+                    raise ApiError("invalid_parameter", param="DirectUPI-Version")
+                response = await self.handle_public(request, route, params, request_id)
+            except ApiError as err:
+                err.headers.update(cors)
+                raise
+            response.headers.update(cors)
+            return response
         if version is not None and not _VERSION.fullmatch(version):
             raise ApiError("invalid_parameter", param="DirectUPI-Version")
         ip = self.client_ip(request)

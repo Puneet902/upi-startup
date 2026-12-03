@@ -190,7 +190,12 @@ async def signup(body: SignupRequest, svc: Svc) -> dict[str, str]:
                     db,
                     svc.event(
                         "user.created",
-                        {"user_id": user_id, "merchant_id": merchant_id, "role": "owner"},
+                        {
+                            "user_id": user_id,
+                            "merchant_id": merchant_id,
+                            "role": "owner",
+                            "business_name": body.business_name,
+                        },
                         merchant_id=merchant_id,
                         livemode=False,
                     ),

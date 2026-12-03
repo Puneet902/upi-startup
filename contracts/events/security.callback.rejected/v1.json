@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/security.callback.rejected/v1.json",
+  "title": "security.callback.rejected",
+  "description": "An inbound callback failed signature or replay checks. No body is included.",
+  "type": "object",
+  "required": [
+    "adapter",
+    "connection_id",
+    "reason"
+  ],
+  "properties": {
+    "adapter": {
+      "type": "string"
+    },
+    "connection_id": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "bad_signature",
+        "replayed",
+        "stale_timestamp",
+        "malformed"
+      ]
+    }
+  }
+}

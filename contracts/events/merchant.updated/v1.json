@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/merchant.updated/v1.json",
+  "title": "merchant.updated",
+  "description": "The merchant profile changed; full snapshot, one copy per mode.",
+  "type": "object",
+  "required": [
+    "display_name",
+    "mcc",
+    "status",
+    "version"
+  ],
+  "properties": {
+    "display_name": {
+      "type": "string"
+    },
+    "mcc": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]{4}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending_kyc",
+        "active",
+        "restricted",
+        "suspended",
+        "closed"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

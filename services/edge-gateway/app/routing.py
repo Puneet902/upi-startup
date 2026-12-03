@@ -9,7 +9,8 @@ import yaml
 
 _SEGMENT = "[A-Za-z0-9_-]{1,64}"
 _PARAM = re.compile(r"\{([a-z_]+)\}")
-Auth = Literal["secret", "secret_or_publishable"]
+Auth = Literal["secret", "secret_or_publishable", "public"]
+PUBLIC_DEFAULT_PER_MINUTE = 30
 
 
 @dataclass(frozen=True)
@@ -46,8 +47,14 @@ def parse(doc: dict[str, Any], upstreams: set[str]) -> list[Route]:
         method = str(raw["method"]).upper()
         if method not in {"GET", "POST", "PATCH", "DELETE"}:
             raise ValueError(f"unsupported method {method}")
-        if raw["auth"] not in ("secret", "secret_or_publishable"):
-            raise ValueError("auth must be secret or secret_or_publishable")
+        if raw["auth"] not in ("secret", "secret_or_publishable", "public"):
+            raise ValueError("auth must be secret, secret_or_publishable or public")
+        if raw["auth"] == "public":
+            # Public routes exist only for token-addressed resources and carry no credentials.
+            if raw.get("scopes"):
+                raise ValueError(f"public route {raw['path']} must not declare scopes")
+            if "{token}" not in raw["path"]:
+                raise ValueError(f"public route {raw['path']} must contain a {{token}} parameter")
         if raw["upstream"] not in upstreams:
             raise ValueError(f"route {raw['path']} points at unknown upstream {raw['upstream']}")
         key = (method, raw["path"])
@@ -75,6 +82,11 @@ def parse(doc: dict[str, Any], upstreams: set[str]) -> list[Route]:
 def load(upstreams: set[str]) -> list[Route]:
     text = resources.files("app").joinpath("routes.yaml").read_text("utf-8")
     return parse(yaml.safe_load(text), upstreams)
+
+
+def public_methods(routes: list[Route], path: str) -> list[str]:
+    """Methods of the public routes whose path matches (for CORS preflight)."""
+    return sorted({r.method for r in routes if r.auth == "public" and r.pattern.match(path)})
 
 
 def match(routes: list[Route], method: str, path: str) -> tuple[Route, dict[str, str]] | None:

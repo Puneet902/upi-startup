@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/match.review_required/v1.json",
+  "title": "match.review_required",
+  "description": "A case was opened in Needs Attention.",
+  "type": "object",
+  "required": [
+    "case_id",
+    "reason",
+    "order_id",
+    "credit_id",
+    "amount_paise"
+  ],
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "pattern": "^cas_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "unmatched_credit",
+        "ambiguous",
+        "amount_mismatch",
+        "late_payment",
+        "duplicate_credit",
+        "needs_approval",
+        "security_review",
+        "cancelled_but_paid",
+        "conflict"
+      ]
+    },
+    "order_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "credit_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "amount_paise": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    }
+  }
+}

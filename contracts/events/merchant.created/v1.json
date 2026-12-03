@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/merchant.created/v1.json",
+  "title": "merchant.created",
+  "description": "A merchant profile was created on sign-up; one copy per mode (merchant spec Â§4).",
+  "type": "object",
+  "required": [
+    "display_name",
+    "mcc",
+    "status",
+    "version"
+  ],
+  "properties": {
+    "display_name": {
+      "type": "string"
+    },
+    "mcc": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]{4}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending_kyc",
+        "active",
+        "restricted",
+        "suspended",
+        "closed"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

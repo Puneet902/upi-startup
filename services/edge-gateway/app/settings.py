@@ -2,6 +2,7 @@
 
 import json
 from typing import Annotated, Self
+from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, Field, SecretStr, model_validator
 
@@ -23,6 +24,22 @@ def _upstreams(value: SecretStr) -> SecretStr:
     return value
 
 
+def _valid_origin(origin: str, environment: str) -> bool:
+    """An exact origin: https, or http on a localhost name in local/test only. No wildcards."""
+    try:
+        parts = urlsplit(origin)
+        host = parts.hostname or ""
+        parts.port  # noqa: B018 - raises ValueError on a malformed port
+    except ValueError:
+        return False
+    if origin != f"{parts.scheme}://{parts.netloc}" or "@" in parts.netloc or "*" in origin:
+        return False
+    if parts.scheme == "https":
+        return bool(host)
+    local = host == "localhost" or host.endswith(".localhost")
+    return parts.scheme == "http" and local and environment in ("local", "test")
+
+
 class Settings(ServiceSettings):
     # {"identity-service": "http://identity-service:8000", ...}; identity-service is required.
     upstreams: Annotated[SecretStr, AfterValidator(_upstreams)]
@@ -33,6 +50,18 @@ class Settings(ServiceSettings):
     # peer.
     trusted_proxy_hops: Annotated[int, Field(ge=0, le=3)] = 0
     otlp_endpoint: str | None = None
+    # Exact origins of the hosted checkout page allowed to call public (token) routes cross-origin.
+    checkout_origins: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _origins_valid(self) -> Self:
+        for origin in self.checkout_origins:
+            if not _valid_origin(origin, self.environment):
+                raise ValueError(
+                    "checkout_origins must be exact https origins (http only for localhost in "
+                    "local/test)"
+                )
+        return self
 
     @model_validator(mode="after")
     def _identity_required(self) -> Self:

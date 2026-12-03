@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/payee.added/v1.json",
+  "title": "payee.added",
+  "description": "A payee VPA was added (masked only).",
+  "type": "object",
+  "required": [
+    "payee_id",
+    "vpa_masked",
+    "name",
+    "status"
+  ],
+  "properties": {
+    "payee_id": {
+      "type": "string",
+      "pattern": "^pye_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "vpa_masked": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "name": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending_verification",
+        "verified"
+      ]
+    }
+  }
+}

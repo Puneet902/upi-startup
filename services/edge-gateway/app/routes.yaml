@@ -3,10 +3,15 @@
 #   method / path    public route; {name} segments match one path segment of [A-Za-z0-9_-]
 #   upstream         service name (base URL from DU_UPSTREAMS); also the internal JWT audience
 #   upstream_path    path on the upstream; {name} is substituted
-#   auth             secret | secret_or_publishable
+#   auth             secret | secret_or_publishable | public
 #   scopes           every scope the key must carry
 #   fields           allowed top-level JSON body fields (omit for no body)
-#   rate_limit       optional per-key requests/second for this route (overrides the default)
+#   rate_limit       optional per-key requests/second for this route (overrides the default).
+#                    For `public` routes it is requests PER MINUTE PER CLIENT IP (default 30).
+#   public           no API key. Only for token-addressed resources: the path must contain {token},
+#                    scopes must be empty. No Authorization is read or forwarded, no idempotency,
+#                    and CORS is allowed only for DU_CHECKOUT_ORIGINS. The upstream authorises by
+#                    the checkout token.
 #   timeout          seconds (default 2)
 routes:
   # M1 exit check: a protected echo of the verified caller.
@@ -16,3 +21,76 @@ routes:
     upstream_path: /internal/whoami
     auth: secret_or_publishable
     scopes: []
+
+  # M2: orders, hosted checkout, test simulations, attention cases.
+  - method: POST
+    path: /v1/orders
+    upstream: order-service
+    upstream_path: /orders
+    auth: secret
+    scopes: [orders:write]
+    fields: [amount_paise, currency, reference, description, customer, expires_in_seconds, metadata, return_url]
+  - method: GET
+    path: /v1/orders
+    upstream: order-service
+    upstream_path: /orders
+    auth: secret
+    scopes: [orders:read]
+  - method: GET
+    path: /v1/orders/{id}
+    upstream: order-service
+    upstream_path: /orders/{id}
+    auth: secret
+    scopes: [orders:read]
+  - method: POST
+    path: /v1/orders/{id}/cancel
+    upstream: order-service
+    upstream_path: /orders/{id}/cancel
+    auth: secret
+    scopes: [orders:write]
+  # Publishable keys carry orders:status; scopes stay empty so the upstream's require_scopes()
+  # accepts any valid key.
+  - method: GET
+    path: /v1/orders/{id}/status
+    upstream: order-service
+    upstream_path: /orders/{id}/status
+    auth: secret_or_publishable
+    scopes: []
+  - method: GET
+    path: /v1/attention-cases
+    upstream: matching-service
+    upstream_path: /attention-cases
+    auth: secret
+    scopes: [attention:read]
+  - method: POST
+    path: /v1/test/simulations
+    upstream: verification-service
+    upstream_path: /simulations
+    auth: secret
+    scopes: [simulations:write]
+    fields: [order_id, scenario]
+
+  # Hosted checkout (payer's browser, no API key; authorised by the checkout token in the path).
+  - method: GET
+    path: /v1/checkout/{token}
+    upstream: order-service
+    upstream_path: /checkout/{token}
+    auth: public
+    scopes: []
+    rate_limit: 120
+  - method: POST
+    path: /v1/checkout/{token}/simulate
+    upstream: order-service
+    upstream_path: /checkout/{token}/simulate
+    auth: public
+    scopes: []
+    fields: [scenario]
+    rate_limit: 20
+  - method: POST
+    path: /v1/checkout/{token}/utr-claims
+    upstream: order-service
+    upstream_path: /checkout/{token}/utr-claims
+    auth: public
+    scopes: []
+    fields: [utr]
+    rate_limit: 10

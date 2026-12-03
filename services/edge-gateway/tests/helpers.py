@@ -60,6 +60,24 @@ ROUTES = {
             "auth": "secret_or_publishable",
             "scopes": ["orders:status"],
         },
+        {
+            "method": "GET",
+            "path": "/v1/pub/{token}",
+            "upstream": "echo-service",
+            "upstream_path": "/pub/{token}",
+            "auth": "public",
+            "scopes": [],
+            "rate_limit": 3,
+        },
+        {
+            "method": "POST",
+            "path": "/v1/pub/{token}",
+            "upstream": "echo-service",
+            "upstream_path": "/pub/{token}",
+            "auth": "public",
+            "scopes": [],
+            "fields": ["utr"],
+        },
     ]
 }
 
@@ -134,6 +152,9 @@ def make_settings(**overrides: Any) -> Settings:
                 {
                     "identity-service": "http://identity.internal",
                     "echo-service": "http://echo.internal",
+                    "order-service": "http://order.internal",
+                    "verification-service": "http://verification.internal",
+                    "matching-service": "http://matching.internal",
                 }
             )
         ),

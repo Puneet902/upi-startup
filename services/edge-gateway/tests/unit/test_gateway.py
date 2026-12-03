@@ -25,6 +25,13 @@ from tests.helpers import (
     make_app,
 )
 
+UPSTREAM_NAMES = {
+    "identity-service",
+    "order-service",
+    "verification-service",
+    "matching-service",
+}
+
 
 @pytest.fixture
 def stubs() -> Stubs:
@@ -378,7 +385,7 @@ async def test_every_route_has_a_policy(stubs: Stubs) -> None:
 def test_routing_table_validation() -> None:
     from app.routing import load, parse
 
-    assert [r.path for r in load({"identity-service"})] == ["/v1/whoami"]
+    assert load(UPSTREAM_NAMES)[0].path == "/v1/whoami"
     base = {
         "method": "GET",
         "path": "/v1/x",

@@ -1,10 +1,8 @@
-"""Real-Postgres fixtures.
-
-Postgres comes from `DU_TEST_PG_DSN` (a superuser SQLAlchemy URL, e.g.
+"""Real-Postgres fixtures. Postgres comes from `DU_TEST_PG_DSN` (a superuser SQLAlchemy URL, e.g.
 `postgresql+asyncpg://postgres@127.0.0.1:55432/postgres`) or, if unset, a Testcontainers
-`postgres:16`. Without either the tests skip locally but FAIL when `CI` is set, so CI can never pass
-by skipping. Tests run as a separate NOSUPERUSER role so Row-Level Security actually applies.
-"""
+`postgres:16`. Without either the tests skip locally but FAIL when `CI` is set, so CI can never
+pass by skipping. Tests run as a separate NOSUPERUSER role so Row-Level Security actually
+applies."""
 
 import os
 import secrets
@@ -16,9 +14,11 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from directupi_common.db import add_standard_tables, enable_tenant_rls_sql, make_sessionmaker
+from directupi_common.scheduler import add_scheduler_table
 
 metadata = MetaData()
 add_standard_tables(metadata)
+add_scheduler_table(metadata)
 widgets = Table(
     "widgets",
     metadata,
@@ -28,7 +28,7 @@ widgets = Table(
     Column("qty", BigInteger, nullable=False),
 )
 RLS_TABLES = ("widgets", "idempotency_keys")
-ALL_TABLES = ("widgets", "idempotency_keys", "outbox", "inbox")
+ALL_TABLES = ("widgets", "idempotency_keys", "outbox", "inbox", "scheduled_jobs")
 
 
 def unavailable(reason: str) -> None:
@@ -79,6 +79,9 @@ async def databases(admin_dsn: str) -> AsyncIterator[tuple[AsyncEngine, AsyncEng
         await conn.execute(text(f'GRANT USAGE ON SCHEMA public TO "{role}"'))
         await conn.execute(
             text(f'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "{role}"')
+        )
+        await conn.execute(
+            text(f'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "{role}"')
         )
     app = create_async_engine(base.set(username=role, password=password))
     try:

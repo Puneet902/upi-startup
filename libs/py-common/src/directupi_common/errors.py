@@ -58,6 +58,7 @@ CATALOGUE: dict[str, CatalogueEntry] = {
     "session_invalid": _e(_AU, 401, "Your session has ended. Log in again."),
     "invalid_api_key": _e(_AU, 401, "The API key is not valid."),
     "api_key_revoked": _e(_AU, 401, "The API key has been revoked."),
+    "invalid_signature": _e(_AU, 401, "The request signature is invalid."),
     # Internal-only (service-to-service); edge-gateway never forwards these to merchants.
     "invalid_internal_token": _e(_AU, 401, "The internal token is missing or invalid."),
     "insufficient_scope": _e(_PE, 403, "The caller is not allowed to perform this action."),
@@ -73,6 +74,7 @@ CATALOGUE: dict[str, CatalogueEntry] = {
     "merchant_not_live": _e(_PE, 403, "The merchant is not enabled for live mode."),
     "merchant_suspended": _e(_PE, 403, "The merchant account is suspended."),
     "ip_not_allowed": _e(_PE, 403, "Requests from this IP address are not allowed."),
+    "test_mode_only": _e(_PE, 403, "This endpoint is only available in test mode."),
     "resource_missing": _e(_NF, 404, "The requested resource does not exist."),
     "reference_in_use": _e(_CO, 409, "An order with this reference already exists."),
     "amount_slots_exhausted": _e(
@@ -84,6 +86,19 @@ CATALOGUE: dict[str, CatalogueEntry] = {
         _CO, 409, "A request with this idempotency key is still being processed. Retry shortly."
     ),
     "order_not_cancellable": _e(_CO, 409, "The order can no longer be cancelled."),
+    "payee_exists": _e(_CO, 409, "This UPI ID is already added."),
+    "payee_not_verified": _e(_CO, 409, "Verify this UPI ID before activating it."),
+    "payee_cooling_period": _e(
+        _CO, 409, "A new UPI ID can receive live payments 24 hours after it was added."
+    ),
+    "no_active_payee": _e(_CO, 409, "Add and activate a payee UPI ID before creating orders."),
+    "case_not_open": _e(
+        _CO, 409, "This case is already resolved or waiting for a second approver."
+    ),
+    "maker_checker_same_user": _e(_CO, 409, "A second team member must approve this decision."),
+    "adapter_not_connected": _e(
+        _CO, 409, "Connect a confirmation source (PhonePe or your bank) first."
+    ),
     "idempotency_key_reused": _e(
         _ID, 422, "This idempotency key was used with a different request."
     ),

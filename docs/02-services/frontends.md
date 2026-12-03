@@ -10,7 +10,8 @@ base-uri 'none'`. Subresource integrity on all assets. Trusted Types where suppo
 - Shows merchant display name, verified badge (T1+), amount, order reference, countdown, **payee VPA and name**
   so the payer can check the UPI app shows the same name.
 - Phone: buttons for PhonePe / GPay / Paytm / "Other UPI app" (generic `upi://pay`). Desktop: QR.
-- Live status via Server-Sent Events from edge (`/v1/checkout/{token}/events`), fallback polling every 3 s.
+- Live status: polling every 3 s ships in M2 (10 s after 5 consecutive failures; paused while the tab is hidden). SSE (`/v1/checkout/{token}/events`) needs a streaming edge route later.
+- Implementation: `web/checkout-web` (React 18 + Vite, no other runtime deps, plain CSS, hand-written payload validator). Production headers: `web/checkout-web/deploy/headers.md`.
 - States: waiting, confirming ("we're checking with the bank"), paid (redirect to `return_url` after 3 s),
   expired, needs attention ("your payment is being reviewed; you'll be contacted"), stuck help (UTR claim form +
   "your bank auto-reverses failed debits within T+1").

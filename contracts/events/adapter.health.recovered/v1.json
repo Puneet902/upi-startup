@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/adapter.health.recovered/v1.json",
+  "title": "adapter.health.recovered",
+  "description": "A confirmation source is healthy again.",
+  "type": "object",
+  "required": [
+    "connection_id",
+    "adapter"
+  ],
+  "properties": {
+    "connection_id": {
+      "type": "string"
+    },
+    "adapter": {
+      "type": "string"
+    }
+  }
+}

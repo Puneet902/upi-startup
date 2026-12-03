@@ -1,0 +1,23 @@
+# Keep the build context small: Dockerfiles copy only libs/py-common and one service's
+# pyproject/uv.lock/app/migrations/alembic.ini. Secrets never enter an image context.
+.git
+.github
+.env
+.env.*
+.dev
+**/.venv
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+**/__pycache__
+**/node_modules
+**/.coverage
+docs
+research
+reports
+runbooks
+mobile
+web
+sdks
+tests
+services/*/tests

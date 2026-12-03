@@ -47,7 +47,7 @@ Merchant backend      edge     order-svc     checkout-web   Payer UPI app   Phon
 | created | awaiting_payment | checkout session opened or order returned to merchant |
 | awaiting_payment | confirming | credit observed but not yet lookup-confirmed / matching in progress |
 | awaiting_payment, confirming | paid | `match.confirmed` |
-| awaiting_payment, confirming | needs_attention | `match.review_required` |
+| awaiting_payment, confirming | needs_attention | `match.review_required` (any reason except `duplicate_credit`) |
 | created, awaiting_payment | expired | scheduler at `expires_at` (not while `confirming`) |
 | created, awaiting_payment | cancelled | API/dashboard cancel |
 | expired, cancelled | needs_attention | late credit matched to it |

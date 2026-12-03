@@ -1,6 +1,7 @@
 # Local stack (docs/09 §2 "local"). Test data only. Every port binds to 127.0.0.1.
 # Passwords and the dev JWT key come from .env, created by `make dev-env` (gitignored, random per machine).
-# Profiles: m0 = generated hello-service (M0 exit), m1 = identity-service + edge-gateway (M1 exit).
+# Profiles: m0 = generated hello-service (M0 exit), m1 = identity-service + edge-gateway (M1 exit),
+# m2 = m1 + merchant/order/verification/matching services with the test-mode simulator (M2 exit).
 # The simulator and MinIO join in M2/M3 when their services exist.
 name: directupi
 
@@ -30,7 +31,7 @@ x-hello: &hello
 
 x-identity: &identity
   <<: *hardened
-  profiles: [m1]
+  profiles: [m1, m2]
   image: directupi/identity-service:local
   build:
     context: .
@@ -51,7 +52,7 @@ x-identity: &identity
 
 x-edge: &edge
   <<: *hardened
-  profiles: [m1]
+  profiles: [m1, m2]
   image: directupi/edge-gateway:local
   build:
     context: .
@@ -59,10 +60,83 @@ x-edge: &edge
   environment:
     DU_SERVICE_NAME: edge-gateway
     DU_ENVIRONMENT: local
-    DU_UPSTREAMS: '{"identity-service": "http://identity-api:8000"}'
+    DU_UPSTREAMS: >-
+      {"identity-service": "http://identity-api:8000", "merchant-service": "http://merchant-api:8000",
+      "order-service": "http://order-api:8000", "verification-service": "http://verification-api:8000",
+      "matching-service": "http://matching-api:8000"}
+    DU_CHECKOUT_ORIGINS: '["http://localhost:5173", "http://checkout.localhost:5173"]'
     DU_EDGE_SERVICE_TOKEN: ${EDGE_SERVICE_TOKEN:?run make dev-env}
     DU_REDIS_URL: redis://:${REDIS_PASSWORD:?run make dev-env}@redis:6379/0
     DU_NATS_URL: nats://nats:4222
+
+x-merchant: &merchant
+  <<: *hardened
+  profiles: [m2]
+  image: directupi/merchant-service:local
+  build:
+    context: .
+    dockerfile: services/merchant-service/Dockerfile
+  environment: &merchant-env
+    DU_SERVICE_NAME: merchant-service
+    DU_DATABASE_URL: postgresql+asyncpg://merchant_app:${MERCHANT_APP_PASSWORD:?run make dev-env}@postgres:5432/merchant
+    DU_ENVIRONMENT: local
+    DU_NATS_URL: nats://nats:4222
+    DU_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    DU_INTERNAL_JWKS_URL: http://identity-api:8000/.well-known/jwks.json
+    DU_FIELD_KEY: ${MERCHANT_FIELD_KEY:?run make dev-env}
+    DU_VPA_HASH_KEY: ${VPA_HASH_KEY:?run make dev-env}
+    DU_PAYEE_EVENT_KEY: ${PAYEE_EVENT_KEY:?run make dev-env}
+
+x-order: &order
+  <<: *hardened
+  profiles: [m2]
+  image: directupi/order-service:local
+  build:
+    context: .
+    dockerfile: services/order-service/Dockerfile
+  environment: &order-env
+    DU_SERVICE_NAME: order-service
+    DU_DATABASE_URL: postgresql+asyncpg://order_app:${ORDER_APP_PASSWORD:?run make dev-env}@postgres:5432/orders
+    DU_ENVIRONMENT: local
+    DU_NATS_URL: nats://nats:4222
+    DU_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    DU_INTERNAL_JWKS_URL: http://identity-api:8000/.well-known/jwks.json
+    DU_FIELD_KEY: ${ORDER_FIELD_KEY:?run make dev-env}
+    DU_PAYEE_EVENT_KEY: ${PAYEE_EVENT_KEY:?run make dev-env}
+    DU_CHECKOUT_BASE_URL: http://checkout.localhost:5173
+
+x-verification: &verification
+  <<: *hardened
+  profiles: [m2]
+  image: directupi/verification-service:local
+  build:
+    context: .
+    dockerfile: services/verification-service/Dockerfile
+  environment: &verification-env
+    DU_SERVICE_NAME: verification-service
+    DU_DATABASE_URL: postgresql+asyncpg://verification_app:${VERIFICATION_APP_PASSWORD:?run make dev-env}@postgres:5432/verification
+    DU_ENVIRONMENT: local
+    DU_NATS_URL: nats://nats:4222
+    DU_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    DU_INTERNAL_JWKS_URL: http://identity-api:8000/.well-known/jwks.json
+    DU_FIELD_KEY: ${VERIFICATION_FIELD_KEY:?run make dev-env}
+    DU_VPA_HASH_KEY: ${VPA_HASH_KEY:?run make dev-env}
+    DU_SIMULATOR_SECRET: ${SIMULATOR_SECRET:?run make dev-env}
+
+x-matching: &matching
+  <<: *hardened
+  profiles: [m2]
+  image: directupi/matching-service:local
+  build:
+    context: .
+    dockerfile: services/matching-service/Dockerfile
+  environment: &matching-env
+    DU_SERVICE_NAME: matching-service
+    DU_DATABASE_URL: postgresql+asyncpg://matching_app:${MATCHING_APP_PASSWORD:?run make dev-env}@postgres:5432/matching
+    DU_ENVIRONMENT: local
+    DU_NATS_URL: nats://nats:4222
+    DU_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    DU_INTERNAL_JWKS_URL: http://identity-api:8000/.well-known/jwks.json
 
 services:
   postgres:
@@ -74,7 +148,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
       interval: 2s
       retries: 30
 
@@ -88,12 +162,24 @@ services:
         exec psql -v ON_ERROR_STOP=1 -h postgres -U postgres -d postgres -f /init/init.sql
         -v hello_owner_pw="$$HELLO_OWNER_PASSWORD" -v hello_app_pw="$$HELLO_APP_PASSWORD"
         -v identity_owner_pw="$$IDENTITY_OWNER_PASSWORD" -v identity_app_pw="$$IDENTITY_APP_PASSWORD"
+        -v merchant_owner_pw="$$MERCHANT_OWNER_PASSWORD" -v merchant_app_pw="$$MERCHANT_APP_PASSWORD"
+        -v order_owner_pw="$$ORDER_OWNER_PASSWORD" -v order_app_pw="$$ORDER_APP_PASSWORD"
+        -v verification_owner_pw="$$VERIFICATION_OWNER_PASSWORD" -v verification_app_pw="$$VERIFICATION_APP_PASSWORD"
+        -v matching_owner_pw="$$MATCHING_OWNER_PASSWORD" -v matching_app_pw="$$MATCHING_APP_PASSWORD"
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:?run make dev-env}
       HELLO_OWNER_PASSWORD: ${HELLO_OWNER_PASSWORD:?run make dev-env}
       HELLO_APP_PASSWORD: ${HELLO_APP_PASSWORD:?run make dev-env}
       IDENTITY_OWNER_PASSWORD: ${IDENTITY_OWNER_PASSWORD:?run make dev-env}
       IDENTITY_APP_PASSWORD: ${IDENTITY_APP_PASSWORD:?run make dev-env}
+      MERCHANT_OWNER_PASSWORD: ${MERCHANT_OWNER_PASSWORD:?run make dev-env}
+      MERCHANT_APP_PASSWORD: ${MERCHANT_APP_PASSWORD:?run make dev-env}
+      ORDER_OWNER_PASSWORD: ${ORDER_OWNER_PASSWORD:?run make dev-env}
+      ORDER_APP_PASSWORD: ${ORDER_APP_PASSWORD:?run make dev-env}
+      VERIFICATION_OWNER_PASSWORD: ${VERIFICATION_OWNER_PASSWORD:?run make dev-env}
+      VERIFICATION_APP_PASSWORD: ${VERIFICATION_APP_PASSWORD:?run make dev-env}
+      MATCHING_OWNER_PASSWORD: ${MATCHING_OWNER_PASSWORD:?run make dev-env}
+      MATCHING_APP_PASSWORD: ${MATCHING_APP_PASSWORD:?run make dev-env}
     volumes: ["./deploy/local/postgres:/init:ro"]
     depends_on:
       postgres: {condition: service_healthy}
@@ -229,6 +315,115 @@ services:
     depends_on:
       nats: {condition: service_healthy}
       redis: {condition: service_healthy}
+
+  # --- M2 (profile m2): merchant, order, verification (simulator), matching ---
+  merchant-migrate:
+    <<: *merchant
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *merchant-env
+      DU_DATABASE_URL: postgresql+asyncpg://merchant_owner:${MERCHANT_OWNER_PASSWORD:?run make dev-env}@postgres:5432/merchant
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+
+  merchant-api:
+    <<: *merchant
+    ports: ["127.0.0.1:8010:8000"]
+    depends_on:
+      merchant-migrate: {condition: service_completed_successfully}
+      identity-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 2s
+      retries: 30
+
+  merchant-worker:
+    <<: *merchant
+    command: ["python", "-m", "app.workers.main"]
+    depends_on:
+      merchant-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+
+  order-migrate:
+    <<: *order
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *order-env
+      DU_DATABASE_URL: postgresql+asyncpg://order_owner:${ORDER_OWNER_PASSWORD:?run make dev-env}@postgres:5432/orders
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+
+  order-api:
+    <<: *order
+    ports: ["127.0.0.1:8011:8000"]
+    depends_on:
+      order-migrate: {condition: service_completed_successfully}
+      identity-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 2s
+      retries: 30
+
+  order-worker:
+    <<: *order
+    command: ["python", "-m", "app.workers.main"]
+    depends_on:
+      order-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+
+  verification-migrate:
+    <<: *verification
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *verification-env
+      DU_DATABASE_URL: postgresql+asyncpg://verification_owner:${VERIFICATION_OWNER_PASSWORD:?run make dev-env}@postgres:5432/verification
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+
+  verification-api:
+    <<: *verification
+    ports: ["127.0.0.1:8012:8000"]
+    depends_on:
+      verification-migrate: {condition: service_completed_successfully}
+      identity-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 2s
+      retries: 30
+
+  verification-worker:
+    <<: *verification
+    command: ["python", "-m", "app.workers.main"]
+    depends_on:
+      verification-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+
+  matching-migrate:
+    <<: *matching
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *matching-env
+      DU_DATABASE_URL: postgresql+asyncpg://matching_owner:${MATCHING_OWNER_PASSWORD:?run make dev-env}@postgres:5432/matching
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+
+  matching-api:
+    <<: *matching
+    ports: ["127.0.0.1:8013:8000"]
+    depends_on:
+      matching-migrate: {condition: service_completed_successfully}
+      identity-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 2s
+      retries: 30
+
+  matching-worker:
+    <<: *matching
+    command: ["python", "-m", "app.workers.main"]
+    depends_on:
+      matching-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
 
 volumes:
   pgdata:

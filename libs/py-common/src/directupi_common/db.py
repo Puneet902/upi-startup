@@ -38,9 +38,11 @@ _SET_CONTEXT = text(
     "SELECT set_config('app.merchant_id', :merchant_id, true), "
     "set_config('app.livemode', :livemode, true)"
 )
+# missing_ok + NULLIF: an unset setting, or the '' a pooled connection keeps after SET LOCAL ends,
+# compares as NULL, so the policy matches no rows (fail closed) instead of raising a cast error.
 _TENANT_PREDICATE = (
-    "merchant_id = current_setting('app.merchant_id') "
-    "AND livemode = current_setting('app.livemode')::boolean"
+    "merchant_id = NULLIF(current_setting('app.merchant_id', true), '') "
+    "AND livemode = NULLIF(current_setting('app.livemode', true), '')::boolean"
 )
 
 

@@ -27,6 +27,12 @@
         "finance",
         "viewer"
       ]
+    },
+    "business_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Added in M2 (optional): the merchant's display name at sign-up."
     }
   }
 }

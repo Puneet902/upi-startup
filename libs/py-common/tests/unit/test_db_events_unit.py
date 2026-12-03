@@ -39,8 +39,8 @@ class TestRlsSql:
         assert stmts[1] == 'ALTER TABLE "orders" FORCE ROW LEVEL SECURITY'
         policy = stmts[2]
         assert 'CREATE POLICY tenant_isolation ON "orders"' in policy
-        assert policy.count("current_setting('app.merchant_id')") == 2  # USING and WITH CHECK
-        assert policy.count("current_setting('app.livemode')::boolean") == 2
+        assert policy.count("current_setting('app.merchant_id', true)") == 2  # USING and WITH CHECK
+        assert policy.count("current_setting('app.livemode', true), '')::boolean") == 2
 
     def test_disable_statements(self) -> None:
         assert disable_tenant_rls_sql("orders") == [

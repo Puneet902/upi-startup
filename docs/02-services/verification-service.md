@@ -81,3 +81,12 @@ deferrals, conflicts. Alert: any `credit.conflict`, signature-failure spikes, ad
 ## 9. Tests
 Recorded fixtures for every adapter (valid, tampered, replayed, malformed, unknown fields); contract tests per
 adapter; simulator scenario tests; rate-limit tests; property test: normalise() never produces paise from floats.
+
+## 10. M2 implementation notes (simulator adapter)
+- `ConfirmationAdapter` (adapters/base.py) is reduced to `verify_callback`, `lookup`, `normalise`, `health`; sweeps, companion and credential-service calls arrive with M6. `AdapterRegistry` returns `None` for the simulator in live mode, and every simulator entry point raises in live mode.
+- Callback route `POST /callbacks/simulator/sim_<merchant_id>`: header `DirectUPI-Sim-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "t.body")>`, constant-time compare, signature checked before the +-300 s window (stale reported only for authentic requests). Bad/stale -> 401 `invalid_signature`; authentic but malformed -> 400 `invalid_parameter`; both emit `security.callback.rejected` (reason only). A duplicate `source_event_id` is a silent 200 no-op.
+- Evidence is AES-GCM encrypted (AAD `raw_evidence.body:<id>`) with SHA-256 and stored before the credit exists. Credits are unique per (merchant, mode, UTR); a second sighting links evidence and sets `conflict` if amount/payee differ; other fields never change.
+- Lookups: attempts 1-3 from `order.awaiting` (offsets from order created_at), attempt 4 only from `order.utr_claimed`; bounded by `lookups_done`. A down source defers work to `down_until` (fail closed).
+- `credit_lookup` fires `lookup_offsets[0]` after the callback; a lookup that cannot confirm (failed, different amount, unknown UTR) sets `conflict`.
+- `callback_forged` writes a *failed* ledger row so no lookup can ever confirm it.
+- Settings: exactly one of `internal_jwks_url` / `internal_jwks`. Worker: `python -m app.workers.main`.

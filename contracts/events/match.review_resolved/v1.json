@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/match.review_resolved/v1.json",
+  "title": "match.review_resolved",
+  "description": "A human resolved a case (maker-checker where required). outcome drives the order.",
+  "type": "object",
+  "required": [
+    "case_id",
+    "order_id",
+    "outcome",
+    "match_id",
+    "utr",
+    "trust_tier",
+    "payer_vpa_masked",
+    "resolved_by",
+    "checker_user_id"
+  ],
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "pattern": "^cas_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "order_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "paid",
+        "expired",
+        "cancelled",
+        "none"
+      ]
+    },
+    "match_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "utr": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "trust_tier": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "payer_vpa_masked": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "resolved_by": {
+      "type": "string"
+    },
+    "checker_user_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

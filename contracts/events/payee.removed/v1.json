@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/payee.removed/v1.json",
+  "title": "payee.removed",
+  "description": "A payee was removed; orders already created keep their frozen payee.",
+  "type": "object",
+  "required": [
+    "payee_id",
+    "vpa_hash",
+    "was_active"
+  ],
+  "properties": {
+    "payee_id": {
+      "type": "string",
+      "pattern": "^pye_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "vpa_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "was_active": {
+      "type": "boolean"
+    }
+  }
+}

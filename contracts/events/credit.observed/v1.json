@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/credit.observed/v1.json",
+  "title": "credit.observed",
+  "description": "A normalised credit. Published once from the callback (lookup_confirmed=false) and again after the status lookup (true); same credit_id. Matching auto-confirms provider/bank credits only when true.",
+  "type": "object",
+  "required": [
+    "credit_id",
+    "connection_id",
+    "adapter",
+    "trust_tier",
+    "utr",
+    "amount_paise",
+    "payee_vpa_hash",
+    "payee_vpa_masked",
+    "payer_vpa_masked",
+    "reference_tr",
+    "credited_at",
+    "observed_at",
+    "source_event_id",
+    "lookup_confirmed",
+    "payee_mismatch",
+    "conflict"
+  ],
+  "properties": {
+    "credit_id": {
+      "type": "string",
+      "pattern": "^crd_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "connection_id": {
+      "type": "string"
+    },
+    "adapter": {
+      "type": "string",
+      "enum": [
+        "simulator",
+        "phonepe",
+        "icici",
+        "companion"
+      ]
+    },
+    "trust_tier": {
+      "type": "string",
+      "enum": [
+        "bank_verified",
+        "provider_verified",
+        "device_observed",
+        "simulated"
+      ]
+    },
+    "utr": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{6,35}$"
+    },
+    "amount_paise": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payee_vpa_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "payee_vpa_masked": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "payer_vpa_masked": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reference_tr": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "credited_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_event_id": {
+      "type": "string"
+    },
+    "lookup_confirmed": {
+      "type": "boolean"
+    },
+    "payee_mismatch": {
+      "type": "boolean"
+    },
+    "conflict": {
+      "type": "boolean"
+    }
+  }
+}

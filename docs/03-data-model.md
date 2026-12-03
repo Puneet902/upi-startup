@@ -4,7 +4,8 @@
 - One Postgres 16 database per service; one runtime DB user per service with only the grants it needs; a separate
   migration user used only by the migration job.
 - Every tenant table has `merchant_id TEXT NOT NULL`, `livemode BOOLEAN NOT NULL`, and an RLS policy:
-  `USING (merchant_id = current_setting('app.merchant_id') AND livemode = current_setting('app.livemode')::bool)`.
+  `USING (merchant_id = NULLIF(current_setting('app.merchant_id', true), '') AND livemode = NULLIF(current_setting('app.livemode', true), '')::bool)`
+  (unset or reset settings compare as NULL: no rows, never an error).
   `libs/py-common` sets these with `SET LOCAL` at the start of each transaction. Cross-tenant jobs use a dedicated
   role with `BYPASSRLS`, only in worker processes, never in request handlers.
 - IDs: `TEXT` prefixed ULIDs. Money: `BIGINT` paise with `CHECK (amount_paise > 0)`. Time: `timestamptz`.

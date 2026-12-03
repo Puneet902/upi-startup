@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/order.utr_claimed/v1.json",
+  "title": "order.utr_claimed",
+  "description": "A payer typed a UTR on checkout. Never confirms anything; triggers bounded lookups.",
+  "type": "object",
+  "required": [
+    "order_id",
+    "claim_id",
+    "utr"
+  ],
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "pattern": "^ord_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "claim_id": {
+      "type": "string",
+      "pattern": "^clm_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "utr": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{6,35}$"
+    }
+  }
+}

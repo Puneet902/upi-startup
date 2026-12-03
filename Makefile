@@ -187,6 +187,11 @@ m1-exit: dev-env ## M1 exit check: test key through edge-gateway; revoked key re
 	$(COMPOSE) --profile m1 up -d --build --wait
 	cd tests/e2e && $(UV) sync --frozen && $(UV) run pytest -s test_m1_exit.py
 
+.PHONY: m2-exit
+m2-exit: dev-env ## M2 exit check: order -> simulator -> credit -> match -> paid for every docs/05 scenario
+	$(COMPOSE) -f docker-compose.yml -f docker-compose.e2e.yml --profile m2 up -d --build --wait
+	cd tests/e2e && $(UV) sync --frozen && $(UV) run pytest -s test_m2_exit.py
+
 .PHONY: migrate
 migrate: _require-service ## Apply Alembic migrations for one SERVICE (local stack only)
 	cd $(SERVICE_DIR) && $(UV) run alembic upgrade head

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/payee.activated/v1.json",
+  "title": "payee.activated",
+  "description": "A payee became the active VPA for new orders in this mode. vpa_encrypted is AES-GCM under the key shared only with order-service (AAD payee.vpa:<payee_id>), base64.",
+  "type": "object",
+  "required": [
+    "payee_id",
+    "vpa_encrypted",
+    "vpa_hash",
+    "vpa_masked",
+    "name",
+    "replaced_payee_id"
+  ],
+  "properties": {
+    "payee_id": {
+      "type": "string",
+      "pattern": "^pye_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "vpa_encrypted": {
+      "type": "string"
+    },
+    "vpa_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "vpa_masked": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "name": {
+      "type": "string"
+    },
+    "replaced_payee_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

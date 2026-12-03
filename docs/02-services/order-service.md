@@ -35,7 +35,8 @@ mode), `upi_intent_url`, `qr_svg` (or `qr_png_url`), `checkout_url`, `expires_at
 ## 3. Events
 Publishes (outbox): `order.created`, `order.awaiting`, `order.confirming`, `order.paid`, `order.expired`,
 `order.cancelled`, `order.needs_attention`, `order.late_payment`.
-Consumes: `match.confirmed` → transition to `paid`; `match.review_required` → `needs_attention`;
+Consumes: `match.confirmed` → transition to `paid`; `match.review_required` → `needs_attention` (except reason `duplicate_credit`, which never flags the order: the
+first credit confirms it and the duplicate is handled in its own case);
 `match.review_resolved` → `paid` or back to prior state; `merchant.suspended` → reject new orders;
 `risk.killswitch.engaged` → reject new orders, keep existing.
 
@@ -82,3 +83,19 @@ count; illegal transition count (alert on any). Trace across order→match→pai
 - Integration: idempotency under 50 concurrent identical requests → exactly one order; slot allocation under
   concurrency → no duplicates; RLS denies cross-tenant reads.
 - Contract: event schemas and API responses match `contracts/events` and `contracts/openapi/public-v1.yaml` (`docs/04`).
+
+## 10. Implementation decisions (M2.2)
+
+- **Payee VPA at rest**: the order copies the payee from the `payee.activated` projection and stores it AES-GCM encrypted (AAD `order.payee_vpa:<order_id>`), plus `payee_vpa_hash`, `payee_vpa_masked`, `payee_name`. The clear VPA is decrypted only to render checkout (`upi_intent_url`, QR) and never appears in logs, events or errors. Extra order columns: `merchant_display_name`, `mcc`, `checkout_token_hash`, `attention_reason`, `match_id`, `utr`, `paid_at`.
+- **Tables beyond `orders`**: `order_transitions` (audit), `amount_slots`, `checkout_routes` (no RLS; token hash to tenant+order for anonymous checkout lookup), `merchant_profiles`, `merchant_settings`, `payees`, `removed_payees` (projections, versioned so an older snapshot never overwrites a newer one), `utr_claims`.
+- **Checkout token**: `secrets.token_urlsafe(32)`; only its sha256 is stored. Shown once, at creation. `GET /orders/{id}` therefore returns `checkout_url: null`. Tokens not matching `^[A-Za-z0-9_-]{20,64}$` are 404 `resource_missing` without a DB lookup.
+- **Unique amounts**: offsets 1..99 paise per (merchant, livemode). Slot allocation takes a transaction advisory lock; a unique index on `payable_amount_paise` per merchant and mode enforces uniqueness across different base amounts. `payable_amount_paise` is checked to lie in `[amount, amount+99]`.
+- **Database guards**: a plpgsql trigger enforces the state machine (identical to `app/domain/states.py`; a test tries all 49 pairs). A second trigger makes amount, payee, tenant, reference and tr immutable. CHECKs: `paid` requires match, UTR and paid_at; `needs_attention` requires a reason. `orders_utr` unique (merchant, livemode, utr): one UTR confirms one order.
+- **Missing merchant projection** (no profile, settings or active payee yet): `POST /orders` answers 503 `service_unavailable` with `Retry-After` (fail closed).
+- **Order status payload** (`GET /orders/{id}/status`): minimal, no payee data.
+- **Events**: snapshot payloads additionally carry `reference` and `currency` (contracts allow extras). `POST /checkout/{token}/simulate` (test mode only) answers 202 `{"status":"accepted"}`.
+- **Duplicate-UTR `match.confirmed`** for a second order raises on `orders_utr`, so the event is retried and then dead-lettered for a human.
+- **Cancel** is idempotent: replay returns 200 with the cancelled order.
+- **Checkout GET shape**: `merchant{display_name}`, `payee{name,vpa,vpa_masked}`, `amount_paise`, `payable_amount_paise`, `reference`, `upi_intent_url`, `app_intents{phonepe,gpay,paytm}`, `qr_data_uri`, `expires_at`, `status`, `livemode`, and `return_url` only when paid. No order id, tr or merchant id.
+- **Settings**: exactly one of `internal_jwks_url` / `internal_jwks`; `attach_jwks_refresh` is attached in `build_app`.
+- **Duplicate-credit review**: `match.review_required` with reason `duplicate_credit` never changes the order (the case concerns the second credit; the first confirms the order). Consumers per event type are independent, so the case can arrive before `match.confirmed`; flagging then would have blocked `paid` for good (found by the M2 exit test, `paid_twice`).

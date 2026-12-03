@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/order.paid/v1.json",
+  "title": "order.paid",
+  "description": "The order is paid, from match.confirmed or a reviewed resolution only. Snapshot plus payment.",
+  "type": "object",
+  "required": [
+    "order_id",
+    "tr",
+    "status",
+    "previous_status",
+    "amount_paise",
+    "payable_amount_paise",
+    "payee_vpa_hash",
+    "created_at",
+    "expires_at",
+    "match_id",
+    "utr",
+    "paid_at",
+    "trust_tier",
+    "payer_vpa_masked",
+    "match_method"
+  ],
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "pattern": "^ord_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "tr": {
+      "type": "string",
+      "pattern": "^DU[A-Z2-7]{12}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "created",
+        "awaiting_payment",
+        "confirming",
+        "paid",
+        "expired",
+        "cancelled",
+        "needs_attention"
+      ]
+    },
+    "previous_status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "created",
+        "awaiting_payment",
+        "confirming",
+        "paid",
+        "expired",
+        "cancelled",
+        "needs_attention",
+        null
+      ]
+    },
+    "amount_paise": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payable_amount_paise": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payee_vpa_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "match_id": {
+      "type": "string",
+      "pattern": "^mat_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "utr": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{6,35}$"
+    },
+    "paid_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "trust_tier": {
+      "type": "string",
+      "enum": [
+        "bank_verified",
+        "provider_verified",
+        "device_observed",
+        "simulated"
+      ]
+    },
+    "payer_vpa_masked": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "match_method": {
+      "type": "string",
+      "enum": [
+        "reference",
+        "unique_amount",
+        "manual"
+      ]
+    }
+  }
+}

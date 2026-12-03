@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/order.awaiting/v1.json",
+  "title": "order.awaiting",
+  "description": "The order is shown to the payer; verification schedules lookups. Every order.* event carries the full order snapshot (order spec §3).",
+  "type": "object",
+  "required": [
+    "order_id",
+    "tr",
+    "status",
+    "previous_status",
+    "amount_paise",
+    "payable_amount_paise",
+    "payee_vpa_hash",
+    "created_at",
+    "expires_at"
+  ],
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "pattern": "^ord_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "tr": {
+      "type": "string",
+      "pattern": "^DU[A-Z2-7]{12}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "created",
+        "awaiting_payment",
+        "confirming",
+        "paid",
+        "expired",
+        "cancelled",
+        "needs_attention"
+      ]
+    },
+    "previous_status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "created",
+        "awaiting_payment",
+        "confirming",
+        "paid",
+        "expired",
+        "cancelled",
+        "needs_attention",
+        null
+      ]
+    },
+    "amount_paise": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payable_amount_paise": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payee_vpa_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

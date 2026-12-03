@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/adapter.health.degraded/v1.json",
+  "title": "adapter.health.degraded",
+  "description": "A confirmation source stopped answering; orders stay confirming (fail closed).",
+  "type": "object",
+  "required": [
+    "connection_id",
+    "adapter",
+    "reason"
+  ],
+  "properties": {
+    "connection_id": {
+      "type": "string"
+    },
+    "adapter": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    }
+  }
+}
