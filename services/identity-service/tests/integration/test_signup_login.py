@@ -31,7 +31,9 @@ async def test_signup_creates_pending_user_and_event(h: Harness, db: TemporaryDa
         events = (await conn.execute(select(outbox.c.event_type, outbox.c.payload))).all()
     assert [e.event_type for e in events] == ["user.created"]
     payload = events[0].payload["payload"]
-    assert set(payload) == {"user_id", "merchant_id", "role"}  # no email/PII in events
+    # no email/PII in events; the business name seeds the merchant profile (merchant-service)
+    assert set(payload) == {"user_id", "merchant_id", "role", "business_name"}
+    assert "example.com" not in str(events[0].payload).lower()
     assert email == "Ravi@Example.com"
 
 
