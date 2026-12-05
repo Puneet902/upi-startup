@@ -156,7 +156,8 @@ async def run_matching(  # noqa: PLR0911
     await cancel(db, RETRY_KIND, credit_id)
     if decision.kind == "confirm":
         return await _confirm(db, svc, ctx, row, decision)
-    assert decision.reason is not None  # noqa: S101 - every review carries a reason
+    if decision.reason is None:  # every review carries a reason; fail closed if one ever doesn't
+        raise RuntimeError("a review decision must carry a reason")
     await open_case(
         db,
         svc,

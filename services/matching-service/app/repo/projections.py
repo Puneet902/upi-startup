@@ -68,7 +68,8 @@ async def get_credit(db: AsyncSession, credit_id: str) -> Any:  # noqa: ANN401 -
 async def upsert_credit(
     db: AsyncSession, event: EventEnvelope, p: CreditObserved, *, now: datetime
 ) -> CreditUpsert:
-    assert event.merchant_id is not None  # noqa: S101 - handlers skip merchant-less events
+    if event.merchant_id is None:  # handlers skip merchant-less events; never write one untenanted
+        raise ValueError("tenant event without merchant_id")
     existing = await get_credit(db, p.credit_id)
     if existing is None:
         await db.execute(
@@ -131,7 +132,8 @@ async def upsert_credit(
 
 async def upsert_order(db: AsyncSession, event: EventEnvelope, p: OrderSnapshot) -> bool:
     """Keep the newest snapshot. True when this event was applied (not older than what we have)."""
-    assert event.merchant_id is not None  # noqa: S101 - handlers skip merchant-less events
+    if event.merchant_id is None:  # handlers skip merchant-less events; never write one untenanted
+        raise ValueError("tenant event without merchant_id")
     values = {
         "order_id": p.order_id,
         "merchant_id": event.merchant_id,
@@ -161,7 +163,8 @@ async def get_order(db: AsyncSession, order_id: str) -> Any:  # noqa: ANN401 - R
 async def upsert_caps(
     db: AsyncSession, event: EventEnvelope, p: SettingsUpdated, *, now: datetime
 ) -> bool:
-    assert event.merchant_id is not None  # noqa: S101 - handlers skip merchant-less events
+    if event.merchant_id is None:  # handlers skip merchant-less events; never write one untenanted
+        raise ValueError("tenant event without merchant_id")
     values = {
         "merchant_id": event.merchant_id,
         "livemode": event.livemode,
@@ -222,7 +225,8 @@ async def record_claim(
     db: AsyncSession, event: EventEnvelope, p: UtrClaimed, *, now: datetime
 ) -> bool:
     """Log the claim; True when new. It never confirms anything."""
-    assert event.merchant_id is not None  # noqa: S101 - handlers skip merchant-less events
+    if event.merchant_id is None:  # handlers skip merchant-less events; never write one untenanted
+        raise ValueError("tenant event without merchant_id")
     found = await db.scalar(
         select(
             exists().where(
