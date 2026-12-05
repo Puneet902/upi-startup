@@ -15,6 +15,8 @@ from directupi_common.vpa import VpaError, mask_vpa, normalise_vpa, vpa_hash
         ("credit.observed", "CREDITS"),
         ("adapter.health.degraded", "CREDITS"),
         ("match.confirmed", "MATCHES"),
+        ("webhook.endpoint.disabled", "WEBHOOKS"),
+        ("ledger.anchor.created", "LEDGER"),
     ],
 )
 def test_stream_for(event_type: str, stream: str) -> None:

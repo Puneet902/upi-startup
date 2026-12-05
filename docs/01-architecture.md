@@ -76,7 +76,7 @@ Specs: `docs/02-services/*.md`.
   max 2. Circuit breakers on every outbound client.
 
 ### Asynchronous (NATS JetStream)
-- Streams: `ORDERS`, `CREDITS`, `MATCHES`, `MERCHANTS`, `SECURITY`, `BILLING`, `NOTIFY`. Replicas = 3, file
+- Streams: `ORDERS`, `CREDITS`, `MATCHES`, `MERCHANTS`, `SECURITY`, `WEBHOOKS`, `LEDGER`, `BILLING`, `NOTIFY`. Replicas = 3, file
   storage, `max_age` 30 days (ledger keeps the permanent record).
 - Subjects: `<livemode>.<domain>.<event>` e.g. `live.order.paid`, `test.credit.observed`.
 - Every event uses the envelope in `contracts/events/envelope.json`:

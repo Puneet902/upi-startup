@@ -21,6 +21,8 @@ STREAMS: dict[str, list[str]] = {
     "ORDERS": _subjects("order"),
     "CREDITS": _subjects("credit", "adapter"),
     "MATCHES": _subjects("match"),
+    "WEBHOOKS": _subjects("webhook"),
+    "LEDGER": _subjects("ledger"),
     "DLQ": ["dlq.>"],
 }
 
