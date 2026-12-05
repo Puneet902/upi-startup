@@ -50,7 +50,7 @@ in a 10,000-run randomized property suite.
 | Task | Deliverable |
 |---|---|
 | M3.1 | webhook-service: endpoints, SSRF guards, signing, retries, DLQ, replay, dual-secret rolling |
-| M3.2 | ledger-service: hash-chained ledger + audit log, append-only grants/triggers, anchors to S3 (MinIO locally), verify job |
+| M3.2 | ledger-service: hash-chained ledger + audit log, append-only grants/triggers, anchors to S3 (locally: moto S3 with Object Lock, `deploy/local/s3`; MinIO stopped publishing images in Oct 2025), verify job |
 | M3.3 | notification-service: email via SES (local: MailHog), templates, preferences, mandatory security notices |
 **Tests:** signature vectors, SSRF suite, retry schedule with fake clock, chain tamper detection, notice non-optional.
 **Exit:** test-mode order paid → signed webhook received by a sample merchant app; ledger chain verifies; security

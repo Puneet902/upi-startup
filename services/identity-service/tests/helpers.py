@@ -40,6 +40,7 @@ def make_settings(database_url: str, **overrides: Any) -> Settings:
         "api_key_pepper": _secret(),
         "field_key": _secret(),
         "edge_service_token": _secret(),
+        "notify_service_token": _secret(),
         "dashboard_origin": ORIGIN,
         "webauthn_rp_id": RP_ID,
         "argon2_memory_kib": 1024,

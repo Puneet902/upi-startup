@@ -1,0 +1,4 @@
+{% extends "_layout.txt" %}
+{% block subject %}Your active UPI ID changed{% endblock %}
+{% block body %}New orders now collect into {{ vpa_masked }} ({{ payee_name }}).
+If this was not you, sign in and review your team and API keys now.{% endblock %}

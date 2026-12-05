@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/webhook.delivery.failed/v1.json",
+  "title": "webhook.delivery.failed",
+  "description": "A webhook delivery used up its retries and is now in the failed (dead-letter) state; the merchant should be alerted. Never carries the endpoint URL, a secret or a response body.",
+  "type": "object",
+  "required": [
+    "merchant_id",
+    "endpoint_id",
+    "delivery_id",
+    "event_id",
+    "type"
+  ],
+  "properties": {
+    "merchant_id": {
+      "type": "string",
+      "pattern": "^mer_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "endpoint_id": {
+      "type": "string",
+      "pattern": "^we_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "delivery_id": {
+      "type": "string",
+      "pattern": "^whd_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^evt_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "type": {
+      "type": "string",
+      "description": "The public event type that could not be delivered."
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

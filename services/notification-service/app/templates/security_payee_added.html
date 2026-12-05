@@ -1,0 +1,4 @@
+{% extends "_layout.html" %}
+{% block subject %}A new UPI ID was added to your DirectUPI account{% endblock %}
+{% block subject_h %}A new UPI ID was added to your DirectUPI account{% endblock %}
+{% block body %}<p>A UPI ID was added: <strong>{{ vpa_masked }}</strong> ({{ payee_name }}), status {{ status }}.</p><p>If this was not you, sign in and review your team and API keys now.</p>{% endblock %}

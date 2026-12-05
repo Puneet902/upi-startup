@@ -1,0 +1,115 @@
+{
+  "description": "Shared test vectors for DirectUPI-Signature (docs/04 section 4). header = t=<timestamp>,v1=<hex>[,v1=<hex>...]; each v1 = hex(HMAC-SHA256(key=secret as UTF-8 including the whsec_ prefix, message=<timestamp> + \".\" + raw body bytes)). Secrets here are public test constants, never real. Verifiers accept when ANY v1 matches ANY configured secret and |now - t| <= tolerance_seconds, comparing in constant time.",
+  "tolerance_seconds": 300,
+  "vectors": [
+    {
+      "name": "single secret, compact JSON",
+      "secrets": [
+        "whsec_TESTVECTOR1_abcdefghijklmnopqrstuvwxyz0123456789"
+      ],
+      "timestamp": 1733047200,
+      "body": "{\"id\":\"evt_01JD3Z00000000000000000000\",\"object\":\"event\",\"type\":\"order.paid\"}",
+      "signatures": [
+        "5fa368426c7fdebebbd58b841ac7239721e86bde167cb4737ca5f04e3b78ab98"
+      ],
+      "header": "t=1733047200,v1=5fa368426c7fdebebbd58b841ac7239721e86bde167cb4737ca5f04e3b78ab98"
+    },
+    {
+      "name": "rolled secret: new first, old second",
+      "secrets": [
+        "whsec_TESTVECTOR1_abcdefghijklmnopqrstuvwxyz0123456789",
+        "whsec_TESTVECTOR2_ZYXWVUTSRQPONMLKJIHGFEDCBA9876543210"
+      ],
+      "timestamp": 1733047200,
+      "body": "{\"id\":\"evt_01JD3Z00000000000000000001\",\"object\":\"event\",\"type\":\"order.expired\",\"data\":{\"object\":{\"amount_paise\":45000}}}",
+      "signatures": [
+        "eeb0d0c84c678d51aa8a4bd69e5dc68477f2f49f722c8b60200d399f03442d13",
+        "dbb6ecd06e0dd20f694345a91c04815ae852d7bdc9615aa485e3cae6ea537515"
+      ],
+      "header": "t=1733047200,v1=eeb0d0c84c678d51aa8a4bd69e5dc68477f2f49f722c8b60200d399f03442d13,v1=dbb6ecd06e0dd20f694345a91c04815ae852d7bdc9615aa485e3cae6ea537515"
+    },
+    {
+      "name": "non-ASCII body (UTF-8 bytes are signed)",
+      "secrets": [
+        "whsec_TESTVECTOR2_ZYXWVUTSRQPONMLKJIHGFEDCBA9876543210"
+      ],
+      "timestamp": 1733047260,
+      "body": "{\"description\":\"Class fee ₹450 café\"}",
+      "signatures": [
+        "d18328cf99b7583c567ac5eda6e76cc506207168f95386ad90ea7096bf0559f1"
+      ],
+      "header": "t=1733047260,v1=d18328cf99b7583c567ac5eda6e76cc506207168f95386ad90ea7096bf0559f1"
+    },
+    {
+      "name": "empty object",
+      "secrets": [
+        "whsec_TESTVECTOR1_abcdefghijklmnopqrstuvwxyz0123456789"
+      ],
+      "timestamp": 1,
+      "body": "{}",
+      "signatures": [
+        "c0c64ff428db4b59b2d64a30abe622d34e8c58a152ab0dbc4ff8c86341f819ad"
+      ],
+      "header": "t=1,v1=c0c64ff428db4b59b2d64a30abe622d34e8c58a152ab0dbc4ff8c86341f819ad"
+    }
+  ],
+  "negative": [
+    {
+      "name": "tampered body",
+      "vector": 0,
+      "body": "{\"id\":\"evt_01JD3Z00000000000000000000\",\"object\":\"event\",\"type\":\"order.paid \",\"x\":1}",
+      "now": 1733047200,
+      "verifies": false
+    },
+    {
+      "name": "timestamp too old",
+      "vector": 0,
+      "now": 1733047501,
+      "verifies": false
+    },
+    {
+      "name": "timestamp at the tolerance edge",
+      "vector": 0,
+      "now": 1733047500,
+      "verifies": true
+    },
+    {
+      "name": "timestamp too far in the future",
+      "vector": 0,
+      "now": 1733046899,
+      "verifies": false
+    },
+    {
+      "name": "wrong secret",
+      "vector": 0,
+      "secrets": [
+        "whsec_TESTVECTOR2_ZYXWVUTSRQPONMLKJIHGFEDCBA9876543210"
+      ],
+      "now": 1733047200,
+      "verifies": false
+    },
+    {
+      "name": "old secret still verifies a rolled delivery",
+      "vector": 1,
+      "secrets": [
+        "whsec_TESTVECTOR2_ZYXWVUTSRQPONMLKJIHGFEDCBA9876543210"
+      ],
+      "now": 1733047200,
+      "verifies": true
+    },
+    {
+      "name": "missing v1",
+      "header": "t=1733047200",
+      "now": 1733047200,
+      "vector": 0,
+      "verifies": false
+    },
+    {
+      "name": "garbage header",
+      "header": "nonsense",
+      "now": 1733047200,
+      "vector": 0,
+      "verifies": false
+    }
+  ]
+}

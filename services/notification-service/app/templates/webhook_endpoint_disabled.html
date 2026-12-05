@@ -1,0 +1,4 @@
+{% extends "_layout.html" %}
+{% block subject %}A webhook endpoint was disabled{% endblock %}
+{% block subject_h %}A webhook endpoint was disabled{% endblock %}
+{% block body %}<p>Webhook endpoint <strong>{{ endpoint_id }}</strong> was disabled{% if reason %} ({{ reason }}){% endif %}.</p><p>Fix the endpoint and re-enable it in the dashboard; missed events can be replayed.</p>{% endblock %}

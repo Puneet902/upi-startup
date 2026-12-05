@@ -1,0 +1,4 @@
+{% extends "_layout.txt" %}
+{% block subject %}Your payment confirmation source has been unhealthy for 5 minutes{% endblock %}
+{% block body %}The {{ adapter }} connection ({{ connection_id }}) is degraded: {{ reason }}.
+Orders stay in "confirming" until it recovers; nothing is marked paid without confirmation.{% endblock %}

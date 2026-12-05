@@ -1,4 +1,4 @@
-# Test-only timing overrides for `make m2-exit` (never used outside the local e2e stack).
+# Test-only timing overrides for `make m2-exit` and `make m3-exit` (never used outside the local e2e stack).
 # Production-like defaults live in services/verification-service/app/settings.py; only the
 # simulator's lookup offsets and outage length are shortened so the whole suite fits in minutes.
 # No security control changes: signatures, trust tiers and the lookup grace are untouched.

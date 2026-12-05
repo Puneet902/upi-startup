@@ -30,6 +30,7 @@ UPSTREAM_NAMES = {
     "order-service",
     "verification-service",
     "matching-service",
+    "webhook-service",
 }
 
 

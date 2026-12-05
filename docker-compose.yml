@@ -1,8 +1,8 @@
 # Local stack (docs/09 §2 "local"). Test data only. Every port binds to 127.0.0.1.
 # Passwords and the dev JWT key come from .env, created by `make dev-env` (gitignored, random per machine).
 # Profiles: m0 = generated hello-service (M0 exit), m1 = identity-service + edge-gateway (M1 exit),
-# m2 = m1 + merchant/order/verification/matching services with the test-mode simulator (M2 exit).
-# The simulator and MinIO join in M2/M3 when their services exist.
+# m2 = m1 + merchant/order/verification/matching services with the test-mode simulator (M2 exit),
+# m3 = m2 + webhook/ledger/notification services, a local S3 with Object Lock (ledger anchors) and the sample merchant app (M3 exit).
 name: directupi
 
 x-hardened: &hardened
@@ -31,7 +31,7 @@ x-hello: &hello
 
 x-identity: &identity
   <<: *hardened
-  profiles: [m1, m2]
+  profiles: [m1, m2, m3]
   image: directupi/identity-service:local
   build:
     context: .
@@ -44,6 +44,7 @@ x-identity: &identity
     DU_API_KEY_PEPPER: ${IDENTITY_API_KEY_PEPPER:?run make dev-env}
     DU_FIELD_KEY: ${IDENTITY_FIELD_KEY:?run make dev-env}
     DU_EDGE_SERVICE_TOKEN: ${EDGE_SERVICE_TOKEN:?run make dev-env}
+    DU_NOTIFY_SERVICE_TOKEN: ${NOTIFY_SERVICE_TOKEN:?run make dev-env}
     DU_DASHBOARD_ORIGIN: https://dashboard.localhost
     DU_WEBAUTHN_RP_ID: dashboard.localhost
     DU_SMTP_HOST: mailpit
@@ -52,7 +53,7 @@ x-identity: &identity
 
 x-edge: &edge
   <<: *hardened
-  profiles: [m1, m2]
+  profiles: [m1, m2, m3]
   image: directupi/edge-gateway:local
   build:
     context: .
@@ -63,7 +64,8 @@ x-edge: &edge
     DU_UPSTREAMS: >-
       {"identity-service": "http://identity-api:8000", "merchant-service": "http://merchant-api:8000",
       "order-service": "http://order-api:8000", "verification-service": "http://verification-api:8000",
-      "matching-service": "http://matching-api:8000"}
+      "matching-service": "http://matching-api:8000", "webhook-service": "http://webhook-api:8000",
+      "ledger-service": "http://ledger-api:8000", "notification-service": "http://notification-api:8000"}
     DU_CHECKOUT_ORIGINS: '["http://localhost:5173", "http://checkout.localhost:5173"]'
     DU_EDGE_SERVICE_TOKEN: ${EDGE_SERVICE_TOKEN:?run make dev-env}
     DU_REDIS_URL: redis://:${REDIS_PASSWORD:?run make dev-env}@redis:6379/0
@@ -71,7 +73,7 @@ x-edge: &edge
 
 x-merchant: &merchant
   <<: *hardened
-  profiles: [m2]
+  profiles: [m2, m3]
   image: directupi/merchant-service:local
   build:
     context: .
@@ -89,7 +91,7 @@ x-merchant: &merchant
 
 x-order: &order
   <<: *hardened
-  profiles: [m2]
+  profiles: [m2, m3]
   image: directupi/order-service:local
   build:
     context: .
@@ -107,7 +109,7 @@ x-order: &order
 
 x-verification: &verification
   <<: *hardened
-  profiles: [m2]
+  profiles: [m2, m3]
   image: directupi/verification-service:local
   build:
     context: .
@@ -125,7 +127,7 @@ x-verification: &verification
 
 x-matching: &matching
   <<: *hardened
-  profiles: [m2]
+  profiles: [m2, m3]
   image: directupi/matching-service:local
   build:
     context: .
@@ -137,6 +139,66 @@ x-matching: &matching
     DU_NATS_URL: nats://nats:4222
     DU_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     DU_INTERNAL_JWKS_URL: http://identity-api:8000/.well-known/jwks.json
+
+x-webhook: &webhook
+  <<: *hardened
+  profiles: [m3]
+  image: directupi/webhook-service:local
+  build:
+    context: .
+    dockerfile: services/webhook-service/Dockerfile
+  environment: &webhook-env
+    DU_SERVICE_NAME: webhook-service
+    DU_DATABASE_URL: postgresql+asyncpg://webhook_app:${WEBHOOK_APP_PASSWORD:?run make dev-env}@postgres:5432/webhook
+    DU_ENVIRONMENT: local
+    DU_NATS_URL: nats://nats:4222
+    DU_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    DU_INTERNAL_JWKS_URL: http://identity-api:8000/.well-known/jwks.json
+    DU_FIELD_KEY: ${WEBHOOK_FIELD_KEY:?run make dev-env}
+    # Local only (Settings refuses it elsewhere): the sample merchant app may use plain http.
+    DU_WEBHOOK_ALLOW_PRIVATE_HOSTS: '["merchant-sample"]'
+
+x-ledger: &ledger
+  <<: *hardened
+  profiles: [m3]
+  image: directupi/ledger-service:local
+  build:
+    context: .
+    dockerfile: services/ledger-service/Dockerfile
+  environment: &ledger-env
+    DU_SERVICE_NAME: ledger-service
+    DU_DATABASE_URL: postgresql+asyncpg://ledger_app:${LEDGER_APP_PASSWORD:?run make dev-env}@postgres:5432/ledger
+    DU_ENVIRONMENT: local
+    DU_NATS_URL: nats://nats:4222
+    DU_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    DU_INTERNAL_JWKS_URL: http://identity-api:8000/.well-known/jwks.json
+    DU_S3_ENDPOINT_URL: http://s3-local:9000
+    DU_S3_BUCKET: directupi-ledger-anchors
+    DU_S3_REGION: ap-south-1
+    DU_S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?run make dev-env}
+    DU_S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?run make dev-env}
+
+x-notification: &notification
+  <<: *hardened
+  profiles: [m3]
+  image: directupi/notification-service:local
+  build:
+    context: .
+    dockerfile: services/notification-service/Dockerfile
+  environment: &notification-env
+    DU_SERVICE_NAME: notification-service
+    DU_DATABASE_URL: postgresql+asyncpg://notification_app:${NOTIFICATION_APP_PASSWORD:?run make dev-env}@postgres:5432/notification
+    DU_ENVIRONMENT: local
+    DU_NATS_URL: nats://nats:4222
+    DU_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    DU_INTERNAL_JWKS_URL: http://identity-api:8000/.well-known/jwks.json
+    DU_IDENTITY_INTERNAL_URL: http://identity-api:8000
+    DU_NOTIFY_SERVICE_TOKEN: ${NOTIFY_SERVICE_TOKEN:?run make dev-env}
+    DU_UNSUBSCRIBE_KEY: ${UNSUBSCRIBE_KEY:?run make dev-env}
+    # The edge cannot route the signed token (contains "."), so the link goes to notification-api directly.
+    DU_UNSUBSCRIBE_BASE_URL: http://localhost:8016
+    DU_SMTP_HOST: mailpit
+    DU_SMTP_PORT: "1025"
 
 services:
   postgres:
@@ -166,6 +228,9 @@ services:
         -v order_owner_pw="$$ORDER_OWNER_PASSWORD" -v order_app_pw="$$ORDER_APP_PASSWORD"
         -v verification_owner_pw="$$VERIFICATION_OWNER_PASSWORD" -v verification_app_pw="$$VERIFICATION_APP_PASSWORD"
         -v matching_owner_pw="$$MATCHING_OWNER_PASSWORD" -v matching_app_pw="$$MATCHING_APP_PASSWORD"
+        -v webhook_owner_pw="$$WEBHOOK_OWNER_PASSWORD" -v webhook_app_pw="$$WEBHOOK_APP_PASSWORD"
+        -v ledger_owner_pw="$$LEDGER_OWNER_PASSWORD" -v ledger_app_pw="$$LEDGER_APP_PASSWORD"
+        -v notification_owner_pw="$$NOTIFICATION_OWNER_PASSWORD" -v notification_app_pw="$$NOTIFICATION_APP_PASSWORD"
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:?run make dev-env}
       HELLO_OWNER_PASSWORD: ${HELLO_OWNER_PASSWORD:?run make dev-env}
@@ -180,6 +245,12 @@ services:
       VERIFICATION_APP_PASSWORD: ${VERIFICATION_APP_PASSWORD:?run make dev-env}
       MATCHING_OWNER_PASSWORD: ${MATCHING_OWNER_PASSWORD:?run make dev-env}
       MATCHING_APP_PASSWORD: ${MATCHING_APP_PASSWORD:?run make dev-env}
+      WEBHOOK_OWNER_PASSWORD: ${WEBHOOK_OWNER_PASSWORD:?run make dev-env}
+      WEBHOOK_APP_PASSWORD: ${WEBHOOK_APP_PASSWORD:?run make dev-env}
+      LEDGER_OWNER_PASSWORD: ${LEDGER_OWNER_PASSWORD:?run make dev-env}
+      LEDGER_APP_PASSWORD: ${LEDGER_APP_PASSWORD:?run make dev-env}
+      NOTIFICATION_OWNER_PASSWORD: ${NOTIFICATION_OWNER_PASSWORD:?run make dev-env}
+      NOTIFICATION_APP_PASSWORD: ${NOTIFICATION_APP_PASSWORD:?run make dev-env}
     volumes: ["./deploy/local/postgres:/init:ro"]
     depends_on:
       postgres: {condition: service_healthy}
@@ -424,6 +495,137 @@ services:
     depends_on:
       matching-migrate: {condition: service_completed_successfully}
       nats: {condition: service_healthy}
+
+  # --- M3 (profile m3): webhook, ledger (+ local S3 anchors), notification, sample merchant app ---
+  # Local S3 with Object Lock for ledger anchors (deploy/local/s3/Dockerfile: moto, in-memory).
+  s3-local:
+    <<: *hardened
+    profiles: [m3]
+    image: directupi/s3-local:local
+    build:
+      context: deploy/local/s3
+    ports: ["127.0.0.1:9000:9000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/')"]
+      interval: 2s
+      retries: 30
+
+  # One-shot: the anchor bucket must exist WITH Object Lock (it can only be enabled at creation).
+  s3-init:
+    <<: *ledger
+    command:
+      - python
+      - -c
+      - >-
+        import os, boto3, botocore.exceptions as e;
+        c = boto3.client("s3", endpoint_url=os.environ["DU_S3_ENDPOINT_URL"], region_name=os.environ["DU_S3_REGION"],
+        aws_access_key_id=os.environ["DU_S3_ACCESS_KEY_ID"], aws_secret_access_key=os.environ["DU_S3_SECRET_ACCESS_KEY"]);
+        b = os.environ["DU_S3_BUCKET"];
+        names = [x["Name"] for x in c.list_buckets().get("Buckets", [])];
+        b in names or c.create_bucket(Bucket=b, ObjectLockEnabledForBucket=True,
+        CreateBucketConfiguration={"LocationConstraint": os.environ["DU_S3_REGION"]});
+        assert c.get_object_lock_configuration(Bucket=b)["ObjectLockConfiguration"]["ObjectLockEnabled"] == "Enabled"
+    restart: "no"
+    depends_on:
+      s3-local: {condition: service_healthy}
+
+  # Test-only merchant webhook receiver (tests/e2e/merchant_sample). 127.0.0.1:8090 is for the e2e test.
+  merchant-sample:
+    <<: *hardened
+    profiles: [m3]
+    image: python:3.12.16-slim-bookworm
+    user: "10001:10001"
+    command: ["python", "/app/app.py"]
+    volumes: ["./tests/e2e/merchant_sample:/app:ro"]
+    ports: ["127.0.0.1:8090:8080"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"]
+      interval: 2s
+      retries: 30
+
+  webhook-migrate:
+    <<: *webhook
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *webhook-env
+      DU_DATABASE_URL: postgresql+asyncpg://webhook_owner:${WEBHOOK_OWNER_PASSWORD:?run make dev-env}@postgres:5432/webhook
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+
+  webhook-api:
+    <<: *webhook
+    ports: ["127.0.0.1:8014:8000"]
+    depends_on:
+      webhook-migrate: {condition: service_completed_successfully}
+      identity-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 2s
+      retries: 30
+
+  webhook-worker:
+    <<: *webhook
+    command: ["python", "-m", "app.workers.main"]
+    depends_on:
+      webhook-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+      merchant-sample: {condition: service_started}
+
+  ledger-migrate:
+    <<: *ledger
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *ledger-env
+      DU_DATABASE_URL: postgresql+asyncpg://ledger_owner:${LEDGER_OWNER_PASSWORD:?run make dev-env}@postgres:5432/ledger
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+
+  ledger-api:
+    <<: *ledger
+    ports: ["127.0.0.1:8015:8000"]
+    depends_on:
+      ledger-migrate: {condition: service_completed_successfully}
+      identity-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 2s
+      retries: 30
+
+  ledger-worker:
+    <<: *ledger
+    command: ["python", "-m", "app.workers.main"]
+    depends_on:
+      ledger-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+      s3-init: {condition: service_completed_successfully}
+
+  notification-migrate:
+    <<: *notification
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *notification-env
+      DU_DATABASE_URL: postgresql+asyncpg://notification_owner:${NOTIFICATION_OWNER_PASSWORD:?run make dev-env}@postgres:5432/notification
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+
+  notification-api:
+    <<: *notification
+    ports: ["127.0.0.1:8016:8000"]
+    depends_on:
+      notification-migrate: {condition: service_completed_successfully}
+      identity-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 2s
+      retries: 30
+
+  notification-worker:
+    <<: *notification
+    command: ["python", "-m", "app.workers.main"]
+    depends_on:
+      notification-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+      mailpit: {condition: service_started}
 
 volumes:
   pgdata:

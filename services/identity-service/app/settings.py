@@ -34,6 +34,9 @@ class Settings(ServiceSettings):
     # Shared secret edge-gateway presents on /internal/* until Linkerd authorization policies exist
     # (M7).
     edge_service_token: StrongSecret
+    # Separate shared secret for notification-service's `/internal/recipients` (least privilege: it
+    # cannot call edge routes and the edge token cannot read recipients).
+    notify_service_token: StrongSecret
     dashboard_origin: str = "https://dashboard.directupi.in"
     webauthn_rp_id: str = "directupi.in"
     nats_url: str = "nats://127.0.0.1:4222"
@@ -49,6 +52,11 @@ class Settings(ServiceSettings):
 
     @model_validator(mode="after")
     def _environment_guards(self) -> Self:
+        if (
+            self.edge_service_token.get_secret_value()
+            == self.notify_service_token.get_secret_value()
+        ):
+            raise ValueError("edge_service_token and notify_service_token must differ")
         if self.environment not in RELAXED_ENVIRONMENTS:
             if (self.argon2_memory_kib, self.argon2_time_cost, self.argon2_parallelism) != (
                 PROD_MEMORY_KIB,

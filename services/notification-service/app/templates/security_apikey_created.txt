@@ -1,0 +1,4 @@
+{% extends "_layout.txt" %}
+{% block subject %}A new API key was created{% endblock %}
+{% block body %}A {{ kind }} API key ending {{ key_last4 }} was created.
+If this was not you, revoke it and review your team now.{% endblock %}

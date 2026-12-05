@@ -1,0 +1,4 @@
+{% extends "_layout.txt" %}
+{% block subject %}A UPI ID was removed from your DirectUPI account{% endblock %}
+{% block body %}The UPI ID {{ payee_id }} was removed{% if was_active %} (it was the active one){% endif %}.
+If this was not you, sign in and review your team and API keys now.{% endblock %}

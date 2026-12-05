@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/ledger.anchor.created/v1.json",
+  "title": "ledger.anchor.created",
+  "description": "One batch of chain heads was written to the object-locked anchor store (hourly). Environment-wide: merchant_id is null and livemode false. The heads themselves are in the stored object, not in the event.",
+  "type": "object",
+  "required": [
+    "run_id",
+    "part",
+    "object_key",
+    "chain_count",
+    "anchored_at"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "pattern": "^anr_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "part": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "object_key": {
+      "type": "string"
+    },
+    "chain_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "anchored_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

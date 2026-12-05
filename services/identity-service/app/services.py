@@ -28,6 +28,7 @@ class Services:
     lookup_pepper: bytes
     api_key_pepper: bytes
     edge_service_token: str
+    notify_service_token: str
     dashboard_origin: str
     webauthn_rp_id: str
     ids: RandomIdGenerator = field(init=False)

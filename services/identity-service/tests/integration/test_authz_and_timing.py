@@ -51,6 +51,7 @@ EXPECTED: dict[tuple[str, str], list[str]] = {
     ("POST", "/api-keys/{key_id}/roll"): ["session:manage_api_keys+step_up"],
     ("DELETE", "/api-keys/{key_id}"): ["session:manage_api_keys+step_up"],
     ("POST", "/internal/introspect"): ["service:edge-gateway"],
+    ("GET", "/internal/recipients"): ["service:notification-service"],
     ("GET", "/internal/whoami"): ["scopes:"],
 }
 

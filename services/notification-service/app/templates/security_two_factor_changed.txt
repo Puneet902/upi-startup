@@ -1,0 +1,4 @@
+{% extends "_layout.txt" %}
+{% block subject %}Two-factor settings changed on your account{% endblock %}
+{% block body %}Change: {{ change_label }}.
+If this was not you, reset your password and contact support now.{% endblock %}

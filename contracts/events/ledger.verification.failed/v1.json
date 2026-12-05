@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.directupi.in/events/ledger.verification.failed/v1.json",
+  "title": "ledger.verification.failed",
+  "description": "The nightly verification found a chain that does not recompute, or that disagrees with its head pointer or latest anchor. Environment-wide: merchant_id is null and livemode false; the chain id says which chain (ledger:<merchant_id>:<true|false>, or audit). Page on this.",
+  "type": "object",
+  "required": [
+    "chain",
+    "entries",
+    "first_bad_seq",
+    "anchor_mismatch",
+    "head_mismatch",
+    "verified_at"
+  ],
+  "properties": {
+    "chain": {
+      "type": "string"
+    },
+    "entries": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "first_bad_seq": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "anchor_mismatch": {
+      "type": "boolean"
+    },
+    "head_mismatch": {
+      "type": "boolean"
+    },
+    "verified_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

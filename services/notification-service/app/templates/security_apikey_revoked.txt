@@ -1,0 +1,3 @@
+{% extends "_layout.txt" %}
+{% block subject %}An API key was revoked{% endblock %}
+{% block body %}API key ending {{ key_last4 }} no longer works (reason: {{ reason }}).{% endblock %}

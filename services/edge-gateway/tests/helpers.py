@@ -155,6 +155,7 @@ def make_settings(**overrides: Any) -> Settings:
                     "order-service": "http://order.internal",
                     "verification-service": "http://verification.internal",
                     "matching-service": "http://matching.internal",
+                    "webhook-service": "http://webhook.internal",
                 }
             )
         ),

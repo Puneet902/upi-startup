@@ -1,0 +1,4 @@
+{% extends "_layout.txt" %}
+{% block subject %}Webhook deliveries are failing{% endblock %}
+{% block body %}{{ count }} webhook deliver{% if count == 1 %}y{% else %}ies{% endif %} to endpoint {{ endpoint_id }} failed in the last hour.
+Check that the endpoint is reachable; failed events can be replayed from the dashboard.{% endblock %}

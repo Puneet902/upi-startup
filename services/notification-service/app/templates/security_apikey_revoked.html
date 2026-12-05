@@ -1,0 +1,4 @@
+{% extends "_layout.html" %}
+{% block subject %}An API key was revoked{% endblock %}
+{% block subject_h %}An API key was revoked{% endblock %}
+{% block body %}<p>API key ending <strong>{{ key_last4 }}</strong> no longer works (reason: {{ reason }}).</p>{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "_layout.txt" %}
+{% block subject %}{{ count }} payment{% if count != 1 %}s{% endif %} need{% if count == 1 %}s{% endif %} your attention{% endblock %}
+{% block body %}{{ count }} new case{% if count != 1 %}s{% endif %} in Needs Attention{% if total_amount %} (total {{ total_amount }}){% endif %}:
+{% for case in cases %}- {{ case.reason_label }}{% if case.amount %}, {{ case.amount }}{% endif %}
+{% endfor %}{% if more %}...and {{ more }} more.
+{% endif %}Open the dashboard to review them.{% endblock %}

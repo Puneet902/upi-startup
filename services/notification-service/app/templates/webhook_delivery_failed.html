@@ -1,0 +1,4 @@
+{% extends "_layout.html" %}
+{% block subject %}Webhook deliveries are failing{% endblock %}
+{% block subject_h %}Webhook deliveries are failing{% endblock %}
+{% block body %}<p>{{ count }} webhook deliver{% if count == 1 %}y{% else %}ies{% endif %} to endpoint <strong>{{ endpoint_id }}</strong> failed in the last hour.</p><p>Check that the endpoint is reachable; failed events can be replayed from the dashboard.</p>{% endblock %}

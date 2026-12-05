@@ -22,3 +22,24 @@ Delivers merchant-facing events to merchant HTTPS endpoints reliably and verifia
 ## 4. Tests
 Signature vectors (shared with SDK tests), SSRF suite, retry timing, replay, secret rolling dual-signing,
 slow-endpoint isolation (one slow merchant cannot starve others: per-endpoint queues).
+
+## 5. Implementation notes (M3.1)
+- **IDs:** endpoints `we_`, deliveries `whd_`. Public event id = the source internal event id (`evt_`).
+- **Scopes:** `webhooks:read`, `webhooks:write` (endpoints, deliveries, replay, test, roll), `events:read`
+  (`GET /events`, `GET /events/{id}`; 30-day window, newest first, cursor pagination). Cross-tenant or
+  cross-mode access returns 404 `resource_missing`. Max 16 endpoints per merchant and mode (currently reported as
+  `invalid_parameter`; a dedicated conflict code is requested).
+- **Public events:** built by an allow-list translator, never by copying the internal payload. Consumed:
+  `order.paid|expired|cancelled|needs_attention|late_payment`, `match.review_resolved`,
+  `adapter.health.degraded|recovered`. Stored per merchant and mode, purged after 30 days.
+- **Delivery engine:** a no-RLS `delivery_queue` routing table is claimed with `FOR UPDATE SKIP LOCKED` and a lease;
+  tenant-scoped transactions wrap, but never span, the HTTP call. Global cap 50, per-endpoint cap 5 (per process).
+  Retries 1 m/5 m/30 m/2 h/6 h/12 h/24 h with injectable ±10 % jitter; 8 attempts then `failed` and
+  `webhook.delivery.failed`; 3 days of failures disable the endpoint (`webhook.endpoint.disabled`).
+- **SSRF:** https only, no userinfo/IP literals, ports 443/8443, every resolved address must be global; the checked IP is
+  connected to with the real Host header and TLS SNI; no redirects; 64 KB response cap; no keep-alive.
+  `WEBHOOK_ALLOW_PRIVATE_HOSTS` (exact hostnames, http and any port allowed) is accepted only when the environment
+  is `local` or `test`.
+- **Test event:** `POST .../test` queues a single-attempt `webhook.test` delivery; it is not listed in `/events`.
+- **Secret rolling:** the old secret stays valid for 24 h and both `v1=` signatures are sent.
+- **Signature vectors:** `contracts/webhooks/signature-vectors.json` (secrets in it are public test constants).

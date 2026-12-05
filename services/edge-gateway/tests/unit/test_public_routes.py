@@ -150,6 +150,46 @@ def test_settings_accept_origins() -> None:
         make_settings(environment="prod", checkout_origins=["http://localhost:3000"])
 
 
+UPSTREAMS = {
+    "identity-service",
+    "order-service",
+    "verification-service",
+    "matching-service",
+    "webhook-service",
+}
+
+M3 = [
+    ("POST", "/v1/webhook-endpoints", "/webhook-endpoints"),
+    ("GET", "/v1/webhook-endpoints", "/webhook-endpoints"),
+    ("GET", "/v1/webhook-endpoints/we_1", "/webhook-endpoints/we_1"),
+    ("PATCH", "/v1/webhook-endpoints/we_1", "/webhook-endpoints/we_1"),
+    ("DELETE", "/v1/webhook-endpoints/we_1", "/webhook-endpoints/we_1"),
+    ("POST", "/v1/webhook-endpoints/we_1/roll-secret", "/webhook-endpoints/we_1/roll-secret"),
+    ("POST", "/v1/webhook-endpoints/we_1/test", "/webhook-endpoints/we_1/test"),
+    ("GET", "/v1/deliveries", "/deliveries"),
+    ("POST", "/v1/deliveries/whd_1/replay", "/deliveries/whd_1/replay"),
+    ("GET", "/v1/events", "/events"),
+    ("GET", "/v1/events/evt_1", "/events/evt_1"),
+]
+
+
+@pytest.mark.parametrize(("method", "path", "upath"), M3)
+def test_m3_webhook_routes_match(method: str, path: str, upath: str) -> None:
+    found = match(load(UPSTREAMS), method, path)
+    assert found is not None
+    route, params = found
+    assert route.upstream == "webhook-service"
+    assert route.upstream_url_path(params) == upath
+    assert route.auth == "secret"
+    assert route.scopes == (
+        ("events:read",)
+        if "/events" in path
+        else ("webhooks:read",)
+        if method == "GET"
+        else ("webhooks:write",)
+    )
+
+
 M2 = [
     ("POST", "/v1/orders", "order-service", "/orders"),
     ("GET", "/v1/orders", "order-service", "/orders"),
@@ -166,7 +206,7 @@ M2 = [
 
 @pytest.mark.parametrize(("method", "path", "upstream", "upath"), M2)
 def test_real_routes_match(method: str, path: str, upstream: str, upath: str) -> None:
-    routes = load({"identity-service", "order-service", "verification-service", "matching-service"})
+    routes = load(UPSTREAMS)
     found = match(routes, method, path)
     assert found is not None
     route, params = found
@@ -176,7 +216,7 @@ def test_real_routes_match(method: str, path: str, upstream: str, upath: str) ->
 
 
 def test_status_not_confused_with_order() -> None:
-    routes = load({"identity-service", "order-service", "verification-service", "matching-service"})
+    routes = load(UPSTREAMS)
     found = match(routes, "GET", "/v1/orders/ord_1/status")
     assert found is not None and found[0].path == "/v1/orders/{id}/status"
     assert match(routes, "GET", "/v1/orders/ord_1/other") is None

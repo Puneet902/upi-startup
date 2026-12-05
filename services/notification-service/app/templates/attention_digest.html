@@ -1,0 +1,4 @@
+{% extends "_layout.html" %}
+{% block subject %}{{ count }} payment{% if count != 1 %}s{% endif %} need{% if count == 1 %}s{% endif %} your attention{% endblock %}
+{% block subject_h %}{{ count }} payment{% if count != 1 %}s{% endif %} need{% if count == 1 %}s{% endif %} your attention{% endblock %}
+{% block body %}<p>{{ count }} new case{% if count != 1 %}s{% endif %} in Needs Attention{% if total_amount %} (total {{ total_amount }}){% endif %}:</p><ul>{% for case in cases %}<li>{{ case.reason_label }}{% if case.amount %}, {{ case.amount }}{% endif %}</li>{% endfor %}</ul>{% if more %}<p>...and {{ more }} more.</p>{% endif %}<p>Open the dashboard to review them.</p>{% endblock %}

@@ -67,6 +67,7 @@ def build_services(
         lookup_pepper=cfg.lookup_pepper.get_secret_value().encode(),
         api_key_pepper=cfg.api_key_pepper.get_secret_value().encode(),
         edge_service_token=cfg.edge_service_token.get_secret_value(),
+        notify_service_token=cfg.notify_service_token.get_secret_value(),
         dashboard_origin=cfg.dashboard_origin,
         webauthn_rp_id=cfg.webauthn_rp_id,
     )

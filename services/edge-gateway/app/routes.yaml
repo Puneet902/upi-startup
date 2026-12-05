@@ -94,3 +94,77 @@ routes:
     scopes: []
     fields: [utr]
     rate_limit: 10
+
+  # M3: webhook endpoints, deliveries and the public event log (webhook-service enforces the same scopes).
+  - method: POST
+    path: /v1/webhook-endpoints
+    upstream: webhook-service
+    upstream_path: /webhook-endpoints
+    auth: secret
+    scopes: [webhooks:write]
+    fields: [url, enabled_events, description]
+  - method: GET
+    path: /v1/webhook-endpoints
+    upstream: webhook-service
+    upstream_path: /webhook-endpoints
+    auth: secret
+    scopes: [webhooks:read]
+  - method: GET
+    path: /v1/webhook-endpoints/{id}
+    upstream: webhook-service
+    upstream_path: /webhook-endpoints/{id}
+    auth: secret
+    scopes: [webhooks:read]
+  - method: PATCH
+    path: /v1/webhook-endpoints/{id}
+    upstream: webhook-service
+    upstream_path: /webhook-endpoints/{id}
+    auth: secret
+    scopes: [webhooks:write]
+    fields: [url, enabled_events, description, disabled]
+  - method: DELETE
+    path: /v1/webhook-endpoints/{id}
+    upstream: webhook-service
+    upstream_path: /webhook-endpoints/{id}
+    auth: secret
+    scopes: [webhooks:write]
+  - method: POST
+    path: /v1/webhook-endpoints/{id}/roll-secret
+    upstream: webhook-service
+    upstream_path: /webhook-endpoints/{id}/roll-secret
+    auth: secret
+    scopes: [webhooks:write]
+  - method: POST
+    path: /v1/webhook-endpoints/{id}/test
+    upstream: webhook-service
+    upstream_path: /webhook-endpoints/{id}/test
+    auth: secret
+    scopes: [webhooks:write]
+  - method: GET
+    path: /v1/deliveries
+    upstream: webhook-service
+    upstream_path: /deliveries
+    auth: secret
+    scopes: [webhooks:read]
+  - method: POST
+    path: /v1/deliveries/{id}/replay
+    upstream: webhook-service
+    upstream_path: /deliveries/{id}/replay
+    auth: secret
+    scopes: [webhooks:write]
+  - method: GET
+    path: /v1/events
+    upstream: webhook-service
+    upstream_path: /events
+    auth: secret
+    scopes: [events:read]
+  - method: GET
+    path: /v1/events/{id}
+    upstream: webhook-service
+    upstream_path: /events/{id}
+    auth: secret
+    scopes: [events:read]
+
+  # Not routed here: ledger /verify and /ledger-entries are dashboard-JWT only (M4). The unsubscribe link
+  # (`<base>/unsubscribe/<payload>.<mac>`) cannot be a public edge route: its token holds a "." and can be
+  # longer than the 64-character path segment the edge accepts, so notification-api serves it directly.

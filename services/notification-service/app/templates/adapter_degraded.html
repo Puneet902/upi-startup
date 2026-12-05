@@ -1,0 +1,4 @@
+{% extends "_layout.html" %}
+{% block subject %}Your payment confirmation source has been unhealthy for 5 minutes{% endblock %}
+{% block subject_h %}Your payment confirmation source has been unhealthy for 5 minutes{% endblock %}
+{% block body %}<p>The <strong>{{ adapter }}</strong> connection ({{ connection_id }}) is degraded: {{ reason }}.</p><p>Orders stay in "confirming" until it recovers; nothing is marked paid without confirmation.</p>{% endblock %}

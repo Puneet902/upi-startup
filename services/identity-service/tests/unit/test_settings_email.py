@@ -110,3 +110,11 @@ def test_passkey_errors_are_wrapped() -> None:
         )
     assert passkeys.credential_id_of({"id": "abc"}) == "abc"
     assert passkeys.credential_id_of({"id": 5}) is None
+
+
+def test_edge_and_notify_tokens_must_differ() -> None:
+    from pydantic import SecretStr
+
+    same = SecretStr("Zr8Kq1Wm4Xt7Lp2Vn9Hc5Fj3Bd6Gs0Ya")
+    with pytest.raises(ValidationError, match="must differ"):
+        make_settings(DSN, edge_service_token=same, notify_service_token=same)

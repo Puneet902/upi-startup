@@ -15,13 +15,17 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import select, update
 
+from app.api.auth import email_aad
 from app.api.common import Svc, services
 from app.domain import apikeys
+from app.domain.roles import ROLES
 from app.repo.scope import scoped
-from app.repo.tables import accounts, api_keys
+from app.repo.tables import accounts, api_keys, memberships, users
+from app.services import Services
 from directupi_common.auth import InternalClaims
 from directupi_common.clock import to_wire
 from directupi_common.errors import ApiError
+from directupi_common.ids import is_valid_id
 from directupi_common.web import mark_policy, public, require_scopes
 
 router = APIRouter()
@@ -40,16 +44,29 @@ AUDIENCES = frozenset(
 )
 
 
-def edge_only() -> Callable[[Request], Awaitable[None]]:
+def _service_only(
+    token_of: Callable[[Services], str], name: str
+) -> Callable[[Request], Awaitable[None]]:
+    """Cluster-internal caller holding one specific shared token. Each caller has its own token so
+    a leaked one only opens its own routes (least privilege)."""
+
     async def dependency(request: Request) -> None:
         svc = services(request)
         if "x-forwarded-for" in request.headers or "forwarded" in request.headers:
             raise ApiError("resource_missing")
         supplied = request.headers.get(SERVICE_TOKEN_HEADER, "")
-        if not hmac.compare_digest(supplied.encode(), svc.edge_service_token.encode()):
+        if not hmac.compare_digest(supplied.encode(), token_of(svc).encode()):
             raise ApiError("resource_missing")  # don't confirm the route exists
 
-    return mark_policy(dependency, "service:edge-gateway")
+    return mark_policy(dependency, name)
+
+
+def edge_only() -> Callable[[Request], Awaitable[None]]:
+    return _service_only(lambda svc: svc.edge_service_token, "service:edge-gateway")
+
+
+def notify_only() -> Callable[[Request], Awaitable[None]]:
+    return _service_only(lambda svc: svc.notify_service_token, "service:notification-service")
 
 
 class IntrospectRequest(BaseModel):
@@ -138,4 +155,41 @@ async def whoami(claims: Annotated[InternalClaims, Depends(require_scopes())]) -
         "livemode": claims.livemode,
         "actor_type": claims.actor_type,
         "scopes": claims.scopes,
+    }
+
+
+@router.get("/internal/recipients", dependencies=[Depends(notify_only())])
+async def recipients(svc: Svc, merchant_id: str, roles: str) -> dict[str, Any]:
+    """Who should be notified: active, email-verified members of one merchant holding one of
+    `roles`. Emails are decrypted only here and never logged. notification-service only."""
+    wanted = {r for r in roles.split(",") if r}
+    if not is_valid_id(merchant_id, "mer"):
+        raise ApiError("invalid_parameter", param="merchant_id")
+    if not wanted or not wanted <= set(ROLES):
+        raise ApiError("invalid_parameter", param="roles")
+    async with scoped(svc.sessions, merchant_id=merchant_id) as db:
+        rows = (
+            await db.execute(
+                select(memberships.c.user_id, memberships.c.role, users.c.email_encrypted)
+                .join(users, users.c.id == memberships.c.user_id)
+                .where(
+                    memberships.c.merchant_id == merchant_id,
+                    memberships.c.role.in_(sorted(wanted)),
+                    users.c.status == "active",
+                    users.c.email_verified_at.is_not(None),
+                )
+                .order_by(memberships.c.created_at, memberships.c.user_id)
+            )
+        ).all()
+    return {
+        "data": [
+            {
+                "user_id": r.user_id,
+                "email": svc.encryptor.decrypt(
+                    r.email_encrypted, aad=email_aad(r.user_id)
+                ).decode(),
+                "role": r.role,
+            }
+            for r in rows
+        ]
     }

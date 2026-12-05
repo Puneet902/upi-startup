@@ -1,0 +1,9 @@
+Subject: {% block subject %}{% endblock %}
+
+{% block body %}{% endblock %}
+
+--
+DirectUPI ({{ mode_label }}) · {{ occurred_at }}
+{% if unsubscribe_url is defined %}Stop these emails: {{ unsubscribe_url }}
+{% else %}This is a security notice. It cannot be turned off.
+{% endif %}

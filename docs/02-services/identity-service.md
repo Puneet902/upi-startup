@@ -32,6 +32,7 @@ Dashboard routes use the session cookie; unsafe methods also need `X-CSRF-Token`
 | POST | `/api-keys/{id}/roll` | `manage_api_keys` + step-up | New key; old key valid for the chosen grace (0–24 h) |
 | DELETE | `/api-keys/{id}` | `manage_api_keys` + step-up | Revoke immediately (`apikey.revoked`) |
 | POST | `/internal/introspect` | edge-gateway only | `{key, audience}` → `{active, key_id, merchant_id, livemode, kind, scopes, ip_allowlist, token, valid_until}` or `{active: false, reason: invalid \| revoked \| merchant_suspended}`; `revoked` only after the secret matched. The internal JWT for `audience` is minted in the same call (the separate `/internal/token` was folded in; dashboard-session minting arrives with the BFF in M4) |
+| GET | `/internal/recipients` | notification-service only | `?merchant_id=&roles=owner,admin` -> `{data:[{user_id, email, role}]}` for active, email-verified members of that merchant with one of the roles. Guarded by its own `DU_NOTIFY_SERVICE_TOKEN` (the edge token does not work here and this one does not work on edge routes); emails are never logged |
 | GET | `/internal/whoami` | internal JWT (any scope) | Echo of the verified caller; target of the M1 exit check through edge |
 | GET | `/.well-known/jwks.json` | public | Internal JWT public keys (rotated every 30 days, 2 published) |
 
@@ -82,7 +83,7 @@ Dashboard routes use the session cookie; unsafe methods also need `X-CSRF-Token`
   `DU_API_KEY_PEPPER`.
 - **Breached passwords**: offline HIBP range files in every non-local environment (`DU_BREACHED_PASSWORDS_DIR`,
   required outside local/test; missing range file = fail closed); a small bundled list in local/test.
-- **Service-to-service auth** for `/internal/*`: a shared `DU_EDGE_SERVICE_TOKEN` (constant-time compared) and no
+- **Service-to-service auth** for `/internal/*`: a shared `DU_EDGE_SERVICE_TOKEN` (edge routes) or `DU_NOTIFY_SERVICE_TOKEN` (`/internal/recipients`), each constant-time compared, the two must differ and no
   ingress headers, until Linkerd authorization policies (M7).
 - **RLS**: merchant-scoped tables (`api_keys`, `memberships`, `invites`, `accounts`, `idempotency_keys`) have
   policies; `api_keys` also matches exactly one key by `app.key_id` (introspection) and `memberships` the signed-in

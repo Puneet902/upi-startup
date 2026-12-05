@@ -63,6 +63,36 @@ ALTER ROLE matching_app PASSWORD :'matching_app_pw';
 SELECT 'CREATE DATABASE matching OWNER matching_owner'
   WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'matching') \gexec
 
+-- webhook-service (M3)
+SELECT 'CREATE ROLE webhook_owner LOGIN NOSUPERUSER'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'webhook_owner') \gexec
+SELECT 'CREATE ROLE webhook_app LOGIN NOSUPERUSER NOBYPASSRLS'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'webhook_app') \gexec
+ALTER ROLE webhook_owner PASSWORD :'webhook_owner_pw';
+ALTER ROLE webhook_app PASSWORD :'webhook_app_pw';
+SELECT 'CREATE DATABASE webhook OWNER webhook_owner'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'webhook') \gexec
+
+-- ledger-service (M3); its migration revokes UPDATE/DELETE/TRUNCATE on the ledger tables
+SELECT 'CREATE ROLE ledger_owner LOGIN NOSUPERUSER'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ledger_owner') \gexec
+SELECT 'CREATE ROLE ledger_app LOGIN NOSUPERUSER NOBYPASSRLS'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ledger_app') \gexec
+ALTER ROLE ledger_owner PASSWORD :'ledger_owner_pw';
+ALTER ROLE ledger_app PASSWORD :'ledger_app_pw';
+SELECT 'CREATE DATABASE ledger OWNER ledger_owner'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'ledger') \gexec
+
+-- notification-service (M3)
+SELECT 'CREATE ROLE notification_owner LOGIN NOSUPERUSER'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'notification_owner') \gexec
+SELECT 'CREATE ROLE notification_app LOGIN NOSUPERUSER NOBYPASSRLS'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'notification_app') \gexec
+ALTER ROLE notification_owner PASSWORD :'notification_owner_pw';
+ALTER ROLE notification_app PASSWORD :'notification_app_pw';
+SELECT 'CREATE DATABASE notification OWNER notification_owner'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'notification') \gexec
+
 \connect hello
 GRANT USAGE ON SCHEMA public TO hello_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE hello_owner IN SCHEMA public
@@ -104,3 +134,24 @@ ALTER DEFAULT PRIVILEGES FOR ROLE matching_owner IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO matching_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE matching_owner IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO matching_app;
+
+\connect webhook
+GRANT USAGE ON SCHEMA public TO webhook_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE webhook_owner IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO webhook_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE webhook_owner IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO webhook_app;
+
+\connect ledger
+GRANT USAGE ON SCHEMA public TO ledger_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE ledger_owner IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ledger_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE ledger_owner IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO ledger_app;
+
+\connect notification
+GRANT USAGE ON SCHEMA public TO notification_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE notification_owner IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO notification_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE notification_owner IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO notification_app;

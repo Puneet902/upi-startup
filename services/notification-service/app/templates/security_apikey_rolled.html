@@ -1,0 +1,4 @@
+{% extends "_layout.html" %}
+{% block subject %}An API key was rolled{% endblock %}
+{% block subject_h %}An API key was rolled{% endblock %}
+{% block body %}<p>API key ending <strong>{{ key_last4 }}</strong> was replaced by a new key ending <strong>{{ new_key_last4 }}</strong>.</p><p>The old key stops working at {{ old_key_valid_until }}.</p>{% endblock %}

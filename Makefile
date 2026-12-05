@@ -192,6 +192,11 @@ m2-exit: dev-env ## M2 exit check: order -> simulator -> credit -> match -> paid
 	$(COMPOSE) -f docker-compose.yml -f docker-compose.e2e.yml --profile m2 up -d --build --wait
 	cd tests/e2e && $(UV) sync --frozen && $(UV) run pytest -s test_m2_exit.py
 
+.PHONY: m3-exit
+m3-exit: dev-env ## M3 exit check: signed webhook to the sample merchant app, ledger rows + append-only, security emails
+	$(COMPOSE) -f docker-compose.yml -f docker-compose.e2e.yml --profile m3 up -d --build --wait
+	cd tests/e2e && $(UV) sync --frozen && $(UV) run pytest -s test_m3_exit.py
+
 .PHONY: migrate
 migrate: _require-service ## Apply Alembic migrations for one SERVICE (local stack only)
 	cd $(SERVICE_DIR) && $(UV) run alembic upgrade head
